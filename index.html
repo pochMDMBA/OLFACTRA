@@ -5348,7 +5348,7 @@ renameSavedCombination=function(id){
     inputPlaceholder:"Enter combination name",
     confirmLabel:"Save name",
     onConfirm:async raw=>{
-      const name=String(raw||"").trim().replace(/\\s+/g," ");
+      const name=String(raw||"").trim().replace(/\s+/g," ");
       if(!name){showToast("A combination name cannot be empty.","bad");return false;}
       if(name.length>80){showToast("Combination names must be 80 characters or fewer.","bad");return false;}
       const epoch=olfactraAccountEpoch;
