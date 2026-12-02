@@ -3066,6 +3066,8 @@ button{-webkit-tap-highlight-color:transparent;}
     </div>
   </div>
 </section>
+<!-- Account backup file picker: data is imported only into the account currently signed in. -->
+<input id="accountBackupFile" type="file" accept="application/json,.json" hidden aria-hidden="true">
 <main>
 <div class="collection-screen" id="libraryScreen" hidden onclick="if(event.target===this)closeCollectionPanels()">
   <section class="collection-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryDialogTitle">
@@ -3081,6 +3083,12 @@ button{-webkit-tap-highlight-color:transparent;}
       <input id="librarySearch" type="search" placeholder="Search your fragrances…" aria-label="Search saved fragrances" oninput="renderFragranceLibrary()">
       <button type="button" class="secondary" onclick="refreshFragranceLibrary()">Refresh</button>
     </div>
+    <div class="account-backup-tools" aria-label="Account backup and recovery">
+      <button type="button" class="secondary" onclick="exportAccountBackup()">Export backup</button>
+      <button type="button" class="secondary" onclick="chooseBackupImport()">Import backup</button>
+      <button type="button" class="secondary" onclick="restoreLocalAccountBackup()">Restore local backup</button>
+      <span class="account-backup-note">A private recovery copy is kept on this device for this account.</span>
+    </div>
     <div id="libraryGrid" class="library-grid"><div class="library-empty">Your saved fragrances will appear here.</div></div>
   </section>
 </div>
@@ -3093,6 +3101,12 @@ button{-webkit-tap-highlight-color:transparent;}
         <p class="library-subtitle">Named combinations retain both fragrance profiles and the compatibility score recorded when saved.</p>
       </div>
       <button type="button" class="collection-close" aria-label="Close combinations" title="Close" onclick="closeCollectionPanels()"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5L15 15M15 5L5 15"/></svg></button>
+    </div>
+    <div class="account-backup-tools" aria-label="Account backup and recovery">
+      <button type="button" class="secondary" onclick="exportAccountBackup()">Export backup</button>
+      <button type="button" class="secondary" onclick="chooseBackupImport()">Import backup</button>
+      <button type="button" class="secondary" onclick="restoreLocalAccountBackup()">Restore local backup</button>
+      <span class="account-backup-note">A private recovery copy is kept on this device for this account.</span>
     </div>
     <div id="combinationGrid" class="library-grid"><div class="library-empty">Your saved combinations will appear here.</div></div>
   </section>
@@ -5067,7 +5081,7 @@ async function bootOlfactraAccounts(){
       if(data.session){await activateCloudSession(data.session);if(/[?&](?:code|token_hash|type|error)=/.test(window.location.search)||/(?:access_token|refresh_token|type)=/.test(window.location.hash))cleanAuthCallbackUrl();}
       olfactraSupabase.auth.onAuthStateChange((event,session)=>{
         if(session&&(!olfactraSession||olfactraSession.user.id!==session.user.id))setTimeout(()=>activateCloudSession(session),0);
-        else if(!session&&olfactraSession){olfactraSession=null;olfactraLibrary=[];olfactraCombinations=[];hideAuthScreen();updateAccountControls();renderFragranceLibrary();renderSavedCombinations();}
+        else if(!session&&olfactraSession){clearAccountView(true);}
       });
     }catch(error){
       olfactraSupabase=null;showToast('Account service could not be reached: '+error.message,'bad');
@@ -5076,6 +5090,512 @@ async function bootOlfactraAccounts(){
   updateAccountControls();renderFragranceLibrary();renderSavedCombinations();installDropTargets();
 }
 
+<script id="olfaculator-account-recovery-v1">
+/* Account-scoped recovery, safe account switching, import/export, and ownership checks. */
+const OLFACTRA_RECOVERY_PREFIX = "olfactra:account-recovery:v1:";
+let olfactraAccountEpoch = 0;
+
+function recoveryOwnerId(){
+  return olfactraSession && olfactraSession.user ? olfactraSession.user.id : null;
+}
+function recoveryStorageKey(ownerId,kind){
+  return OLFACTRA_RECOVERY_PREFIX + ownerId + ":" + kind;
+}
+function readRecoveryCollection(ownerId,kind){
+  if(!ownerId || !["fragrances","combinations"].includes(kind))return null;
+  try{
+    const raw=localStorage.getItem(recoveryStorageKey(ownerId,kind));
+    if(!raw)return null;
+    const parsed=JSON.parse(raw);
+    if(parsed && parsed.format==="OLFACULATOR_LOCAL_RECOVERY" && parsed.version===1 &&
+       parsed.userId===ownerId && parsed.kind===kind && Array.isArray(parsed.records)){
+      return parsed;
+    }
+  }catch(error){}
+  return null;
+}
+function writeRecoveryCollection(ownerId,kind,records){
+  if(!ownerId || !Array.isArray(records) || !["fragrances","combinations"].includes(kind))return false;
+  try{
+    const payload={
+      format:"OLFACULATOR_LOCAL_RECOVERY",
+      version:1,
+      userId:ownerId,
+      kind:kind,
+      savedAt:new Date().toISOString(),
+      records:records
+    };
+    localStorage.setItem(recoveryStorageKey(ownerId,kind),JSON.stringify(payload));
+    return true;
+  }catch(error){
+    console.warn("OLFACULATOR could not write the local recovery copy:",error);
+    return false;
+  }
+}
+function writeAllRecoveryCollections(ownerId){
+  if(!ownerId)return;
+  writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+  writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+}
+function clearAccountView(persistBeforeClear){
+  const oldOwner=recoveryOwnerId();
+  if(oldOwner && persistBeforeClear!==false)writeAllRecoveryCollections(oldOwner);
+  olfactraAccountEpoch++;
+  olfactraSession=null;
+  olfactraLibrary=[];
+  olfactraCombinations=[];
+  olfactraPendingAccountAction=null;
+  closeCollectionPanels();
+  hideAuthScreen();
+  updateAccountControls();
+  renderFragranceLibrary();
+  renderSavedCombinations();
+}
+function applyLocalRecovery(kind,ownerId){
+  const cached=readRecoveryCollection(ownerId,kind);
+  if(!cached)return false;
+  if(kind==="fragrances"){
+    olfactraLibrary=cached.records.map(row=>({...row,profile:row.profile||{chars:{},notes:[]}}));
+    renderFragranceLibrary();
+  }else{
+    olfactraCombinations=cached.records.slice();
+    renderSavedCombinations();
+  }
+  return true;
+}
+async function refreshFragranceLibraryWithRecovery(){
+  const ownerId=recoveryOwnerId();
+  const epoch=olfactraAccountEpoch;
+  if(!ownerId || !olfactraSupabase){
+    olfactraLibrary=[];
+    renderFragranceLibrary();
+    return false;
+  }
+  const {data,error}=await olfactraSupabase.from("fragrances")
+    .select("id,name,profile,created_at,updated_at")
+    .eq("user_id",ownerId)
+    .order("name",{ascending:true});
+  if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
+  if(error){
+    if(applyLocalRecovery("fragrances",ownerId)){
+      showToast("Cloud collection could not be refreshed. Showing this account’s saved device copy until sync is available.","bad");
+    }else{
+      showToast("Could not load cloud collection: "+error.message,"bad");
+    }
+    return false;
+  }
+  const rows=(data||[]).map(row=>({...row,profile:row.profile||{chars:{},notes:[]}}));
+  olfactraLibrary=rows;
+  renderFragranceLibrary();
+  const cached=readRecoveryCollection(ownerId,"fragrances");
+  if(rows.length || !cached || !cached.records.length){
+    writeRecoveryCollection(ownerId,"fragrances",rows);
+  }else{
+    showToast("The cloud collection is empty, but this account has a local recovery copy. Use Restore local backup to recover it.","bad");
+  }
+  return true;
+}
+async function refreshSavedCombinationsWithRecovery(){
+  const ownerId=recoveryOwnerId();
+  const epoch=olfactraAccountEpoch;
+  if(!ownerId || !olfactraSupabase){
+    olfactraCombinations=[];
+    renderSavedCombinations();
+    return false;
+  }
+  const {data,error}=await olfactraSupabase.from("saved_combinations")
+    .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at")
+    .eq("user_id",ownerId)
+    .order("score",{ascending:false})
+    .order("updated_at",{ascending:false});
+  if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
+  if(error){
+    if(applyLocalRecovery("combinations",ownerId)){
+      showToast("Cloud combinations could not be refreshed. Showing this account’s saved device copy until sync is available.","bad");
+    }else{
+      showToast("Could not load saved combinations: "+error.message,"bad");
+    }
+    return false;
+  }
+  const rows=data||[];
+  olfactraCombinations=rows;
+  renderSavedCombinations();
+  const cached=readRecoveryCollection(ownerId,"combinations");
+  if(rows.length || !cached || !cached.records.length){
+    writeRecoveryCollection(ownerId,"combinations",rows);
+  }else{
+    showToast("The cloud combinations are empty, but this account has a local recovery copy. Use Restore local backup to recover it.","bad");
+  }
+  return true;
+}
+refreshFragranceLibrary=refreshFragranceLibraryWithRecovery;
+refreshSavedCombinations=refreshSavedCombinationsWithRecovery;
+
+async function activateCloudSessionWithRecovery(session){
+  if(!session || !session.user || !session.user.id)return;
+  const nextOwner=session.user.id;
+  const previousOwner=recoveryOwnerId();
+  const isNewUser=previousOwner!==nextOwner;
+  if(isNewUser){
+    if(previousOwner)writeAllRecoveryCollections(previousOwner);
+    olfactraAccountEpoch++;
+    olfactraLibrary=[];
+    olfactraCombinations=[];
+    closeCollectionPanels();
+  }
+  olfactraSession=session;
+  hideAuthScreen();
+  updateAccountControls();
+  await Promise.all([refreshFragranceLibrary(),refreshSavedCombinations()]);
+  if(nextOwner!==recoveryOwnerId())return;
+  if(isNewUser)showToast("Signed in. Your collection is private to this account.","good");
+  const pending=olfactraPendingAccountAction;
+  olfactraPendingAccountAction=null;
+  let intent="",profileSnapshot=null;
+  try{
+    intent=sessionStorage.getItem(OLFACTRA_PENDING_AUTH_KEY)||"";
+    sessionStorage.removeItem(OLFACTRA_PENDING_AUTH_KEY);
+    if(intent && !pending)profileSnapshot=JSON.parse(sessionStorage.getItem(OLFACTRA_PENDING_PROFILE_KEY)||"null");
+    sessionStorage.removeItem(OLFACTRA_PENDING_PROFILE_KEY);
+  }catch(error){}
+  if(profileSnapshot){
+    if(profileSnapshot.a)applyProfileToSlot("a",profileSnapshot.a);
+    if(profileSnapshot.b)applyProfileToSlot("b",profileSnapshot.b);
+    const totalSelected=[...new Set([...getSelectedNotes("a"),...getSelectedNotes("b")])].length;
+    adjustTheorySliderForSelectionChange(totalSelected);
+    calculate();
+  }
+  if(typeof pending==="function")await pending();
+  else if(intent==="save-fragrance:a")await saveCurrentFragrance("a");
+  else if(intent==="save-fragrance:b")await saveCurrentFragrance("b");
+  else if(intent==="save-combination")await saveCurrentCombination();
+  else if(intent==="open-library")openLibraryPanel();
+  else if(intent==="open-library-a")openLibraryPanel("a");
+  else if(intent==="open-library-b")openLibraryPanel("b");
+  else if(intent==="open-combinations")openCombinationsPanel();
+}
+activateCloudSession=activateCloudSessionWithRecovery;
+
+async function signOutAccountWithRecovery(){
+  const ownerId=recoveryOwnerId();
+  if(ownerId)writeAllRecoveryCollections(ownerId);
+  if(olfactraSupabase){
+    const {error}=await olfactraSupabase.auth.signOut();
+    if(error){showToast(error.message,"bad");return;}
+  }
+  clearAccountView(false);
+  showToast("Signed out. Your account recovery copy remains on this device.","good");
+}
+signOutAccount=signOutAccountWithRecovery;
+
+const olfactraOriginalSaveFragrance=saveCurrentFragrance;
+saveCurrentFragrance=async function(prefix){
+  const ownerId=recoveryOwnerId();
+  await olfactraOriginalSaveFragrance(prefix);
+  if(ownerId && ownerId===recoveryOwnerId())writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+};
+const olfactraOriginalSaveCombination=confirmSaveCurrentCombination;
+confirmSaveCurrentCombination=async function(event){
+  const ownerId=recoveryOwnerId();
+  await olfactraOriginalSaveCombination(event);
+  if(ownerId && ownerId===recoveryOwnerId())writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+};
+
+persistLibraryRecord=async function(item){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase || !item || !item.id)return false;
+  const {data,error}=await olfactraSupabase.from("fragrances")
+    .update({name:item.name,profile:item.profile,updated_at:item.updated_at})
+    .eq("id",item.id)
+    .eq("user_id",ownerId)
+    .select("id")
+    .maybeSingle();
+  if(ownerId!==recoveryOwnerId())return false;
+  if(error){showToast(error.message,"bad");return false;}
+  if(!data){showToast("This fragrance no longer belongs to the signed-in account. Refresh your collection and try again.","bad");return false;}
+  writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+  return true;
+};
+deleteLibraryFragrance=function(id){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase)return;
+  const item=olfactraLibrary.find(row=>row.id===id);
+  if(!item)return;
+  openThemeActionDialog({
+    eyebrow:"My Collection",
+    title:"Delete fragrance?",
+    message:"“"+item.name+"” will be permanently removed from your fragrance collection. This will not change any fragrance already loaded into the calculator.",
+    confirmLabel:"Delete fragrance",
+    danger:true,
+    onConfirm:async()=>{
+      const {data,error}=await olfactraSupabase.from("fragrances").delete()
+        .eq("id",id).eq("user_id",ownerId).select("id").maybeSingle();
+      if(ownerId!==recoveryOwnerId())return false;
+      if(error){showToast("Delete failed: "+error.message,"bad");return false;}
+      if(!data){showToast("This fragrance was not found in the signed-in account.","bad");return false;}
+      olfactraLibrary=olfactraLibrary.filter(row=>row.id!==id);
+      renderFragranceLibrary();
+      writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+      showToast("Fragrance deleted.","good");
+      return true;
+    }
+  });
+};
+deleteSavedCombination=function(id){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase)return;
+  const item=olfactraCombinations.find(row=>row.id===id);
+  if(!item)return;
+  openThemeActionDialog({
+    eyebrow:"MY COMBINATIONS",
+    title:"Delete saved combination?",
+    message:"“"+item.name+"” and its saved score snapshot will be permanently removed from My Combinations.",
+    confirmLabel:"Delete combination",
+    danger:true,
+    onConfirm:async()=>{
+      const {data,error}=await olfactraSupabase.from("saved_combinations").delete()
+        .eq("id",id).eq("user_id",ownerId).select("id").maybeSingle();
+      if(ownerId!==recoveryOwnerId())return false;
+      if(error){showToast("Delete failed: "+error.message,"bad");return false;}
+      if(!data){showToast("This combination was not found in the signed-in account.","bad");return false;}
+      olfactraCombinations=olfactraCombinations.filter(row=>row.id!==id);
+      renderSavedCombinations();
+      writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+      showToast("Saved combination deleted.","good");
+      return true;
+    }
+  });
+};
+
+function cleanBackupProfile(raw){
+  const profile=raw && typeof raw==="object" ? raw : {};
+  const rawChars=profile.chars && typeof profile.chars==="object" ? profile.chars : {};
+  const chars={};
+  Object.keys(rawChars).slice(0,80).forEach(key=>{
+    const value=rawChars[key];
+    if(typeof value==="string" || typeof value==="number" || typeof value==="boolean")chars[String(key).slice(0,80)]=String(value).slice(0,200);
+  });
+  const notes=Array.isArray(profile.notes)
+    ? profile.notes.filter(note=>typeof note==="string" && note.trim()).slice(0,300).map(note=>note.trim().slice(0,120))
+    : [];
+  const rawColors=profile.colors && typeof profile.colors==="object" ? profile.colors : {};
+  const colors={};
+  Object.keys(rawColors).slice(0,300).forEach(note=>{
+    const value=String(rawColors[note]||"");
+    if(/^#[0-9a-f]{6}$/i.test(value))colors[String(note).slice(0,120)]=value;
+  });
+  return {chars:chars,notes:notes,colors:colors};
+}
+function cleanBackupFragrance(raw){
+  if(!raw || typeof raw!=="object")return null;
+  const name=String(raw.name||"").trim().slice(0,120);
+  if(!name)return null;
+  return {
+    name:name,
+    profile:cleanBackupProfile(raw.profile),
+    created_at:typeof raw.created_at==="string" ? raw.created_at : undefined
+  };
+}
+function cleanBackupPairFragrance(raw){
+  const value=cleanBackupFragrance(raw);
+  return value ? {name:value.name,profile:value.profile} : null;
+}
+function cleanBackupCombination(raw){
+  if(!raw || typeof raw!=="object")return null;
+  const name=String(raw.name||"").trim().slice(0,120);
+  const a=cleanBackupPairFragrance(raw.fragrance_a);
+  const b=cleanBackupPairFragrance(raw.fragrance_b);
+  const score=Number(raw.score);
+  const tier=String(raw.tier||"").toUpperCase();
+  if(!name || !a || !b || !Number.isFinite(score) || score<0 || score>100 || !["S","A","B","C","F"].includes(tier))return null;
+  return {
+    name:name,
+    fragrance_a:a,
+    fragrance_b:b,
+    score:Math.round(score),
+    tier:tier,
+    created_at:typeof raw.created_at==="string" ? raw.created_at : undefined
+  };
+}
+function backupCombinationFingerprint(row){
+  return [
+    norm(row.name),
+    Number(row.score),
+    norm(row.fragrance_a && row.fragrance_a.name),
+    norm(row.fragrance_b && row.fragrance_b.name),
+    String(row.created_at||"")
+  ].join("|");
+}
+async function importAccountBackupPayload(payload,options){
+  const opts=options||{};
+  const ownerId=recoveryOwnerId();
+  const epoch=olfactraAccountEpoch;
+  if(!ownerId || !olfactraSupabase){showAuthScreen("Sign in to the account that should receive this backup.");return;}
+  if(!payload || payload.format!=="OLFACULATOR_BACKUP" || payload.version!==1 ||
+     !Array.isArray(payload.fragrances) || !Array.isArray(payload.combinations)){
+    showToast("This file is not a supported OLFACULATOR backup.","bad");
+    return;
+  }
+  if(opts.local && payload.userId!==ownerId){
+    showToast("The local recovery copy does not belong to this signed-in account. It has not been imported.","bad");
+    return;
+  }
+  if(payload.userId && payload.userId!==ownerId && !opts.local){
+    const approved=window.confirm("This backup was exported from a different account. Copy its records into the account currently signed in? Existing records will not be overwritten.");
+    if(!approved)return;
+  }
+  const incomingFragrances=payload.fragrances.map(cleanBackupFragrance).filter(Boolean);
+  const incomingCombinations=payload.combinations.map(cleanBackupCombination).filter(Boolean);
+  if(!incomingFragrances.length && !incomingCombinations.length){
+    showToast("The backup contains no valid saved fragrances or combinations.","bad");
+    return;
+  }
+  const knownNames=new Set(olfactraLibrary.map(row=>norm(row.name)));
+  const fridgeRows=incomingFragrances.filter(row=>{
+    const key=norm(row.name);
+    if(knownNames.has(key))return false;
+    knownNames.add(key);
+    return true;
+  }).map(row=>({
+    user_id:ownerId,
+    name:row.name,
+    profile:row.profile,
+    ...(row.created_at ? {created_at:row.created_at} : {}),
+    updated_at:new Date().toISOString()
+  }));
+  const knownCombinations=new Set(olfactraCombinations.map(backupCombinationFingerprint));
+  const combinationRows=incomingCombinations.filter(row=>{
+    const key=backupCombinationFingerprint(row);
+    if(knownCombinations.has(key))return false;
+    knownCombinations.add(key);
+    return true;
+  }).map(row=>({
+    user_id:ownerId,
+    name:row.name,
+    fragrance_a:row.fragrance_a,
+    fragrance_b:row.fragrance_b,
+    score:row.score,
+    tier:row.tier,
+    ...(row.created_at ? {created_at:row.created_at} : {}),
+    updated_at:new Date().toISOString()
+  }));
+  if(!fridgeRows.length && !combinationRows.length){
+    showToast("Nothing new to import. Existing records were left unchanged.","good");
+    return;
+  }
+  const confirmed=window.confirm(
+    "Merge this backup into the signed-in account?\n\n"+
+    fridgeRows.length+" new fragrance"+(fridgeRows.length===1?"":"s")+
+    " and "+combinationRows.length+" saved combination"+(combinationRows.length===1?"":"s")+
+    " will be added. Existing records will not be overwritten."
+  );
+  if(!confirmed)return;
+  let fragranceCount=0,combinationCount=0;
+  if(fridgeRows.length){
+    const {data,error}=await olfactraSupabase.from("fragrances").insert(fridgeRows).select("id,name,profile,created_at,updated_at");
+    if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return;
+    if(error){showToast("Fragrance import failed: "+error.message,"bad");return;}
+    fragranceCount=(data||[]).length;
+  }
+  if(combinationRows.length){
+    const {data,error}=await olfactraSupabase.from("saved_combinations").insert(combinationRows)
+      .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at");
+    if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return;
+    if(error){
+      await Promise.all([refreshFragranceLibrary(),refreshSavedCombinations()]);
+      showToast("Fragrances were imported, but combinations could not be imported: "+error.message,"bad");
+      return;
+    }
+    combinationCount=(data||[]).length;
+  }
+  await Promise.all([refreshFragranceLibrary(),refreshSavedCombinations()]);
+  if(ownerId!==recoveryOwnerId())return;
+  showToast("Backup merged: "+fragranceCount+" fragrances and "+combinationCount+" combinations added.","good");
+}
+async function exportAccountBackup(){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase){showAuthScreen("Sign in to export your personal collection and saved combinations.");return;}
+  await Promise.all([refreshFragranceLibrary(),refreshSavedCombinations()]);
+  if(ownerId!==recoveryOwnerId())return;
+  const fridgeCache=readRecoveryCollection(ownerId,"fragrances");
+  const comboCache=readRecoveryCollection(ownerId,"combinations");
+  const fragrances=olfactraLibrary.length ? olfactraLibrary : (fridgeCache ? fridgeCache.records : []);
+  const combinations=olfactraCombinations.length ? olfactraCombinations : (comboCache ? comboCache.records : []);
+  const payload={
+    format:"OLFACULATOR_BACKUP",
+    version:1,
+    exportedAt:new Date().toISOString(),
+    userId:ownerId,
+    fragrances:fragrances,
+    combinations:combinations
+  };
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="olfaculator-backup-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  showToast("Your account backup has been exported.","good");
+}
+function chooseBackupImport(){
+  if(!recoveryOwnerId()){showAuthScreen("Sign in to choose the account that should receive the backup.");return;}
+  const picker=document.getElementById("accountBackupFile");
+  if(picker){picker.value="";picker.click();}
+}
+async function handleBackupFileSelection(event){
+  const file=event.target.files && event.target.files[0];
+  if(!file)return;
+  if(file.size>12*1024*1024){
+    showToast("Backup file is larger than 12 MB and was not opened.","bad");
+    event.target.value="";
+    return;
+  }
+  try{
+    const payload=JSON.parse(await file.text());
+    await importAccountBackupPayload(payload,{local:false});
+  }catch(error){
+    showToast("Could not read this backup file. Check that it is valid JSON.","bad");
+  }finally{
+    event.target.value="";
+  }
+}
+async function restoreLocalAccountBackup(){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase){showAuthScreen("Sign in to restore this account’s local recovery copy.");return;}
+  const fridge=readRecoveryCollection(ownerId,"fragrances");
+  const combos=readRecoveryCollection(ownerId,"combinations");
+  if(!fridge && !combos){
+    showToast("There is no local recovery copy for this account on this device yet.","bad");
+    return;
+  }
+  const payload={
+    format:"OLFACULATOR_BACKUP",
+    version:1,
+    userId:ownerId,
+    fragrances:fridge ? fridge.records : [],
+    combinations:combos ? combos.records : []
+  };
+  await importAccountBackupPayload(payload,{local:true});
+}
+const backupPicker=document.getElementById("accountBackupFile");
+if(backupPicker)backupPicker.addEventListener("change",handleBackupFileSelection);
+window.addEventListener("focus",function(){
+  if(recoveryOwnerId() && olfactraSupabase){
+    refreshFragranceLibrary();
+    refreshSavedCombinations();
+  }
+});
+window.addEventListener("online",function(){
+  if(recoveryOwnerId() && olfactraSupabase){
+    refreshFragranceLibrary();
+    refreshSavedCombinations();
+  }
+});
+</script>
+<script id="olfaculator-account-boot">
 bootOlfactraAccounts();
 </script>
 
@@ -6921,6 +7441,37 @@ input[type=text],input[type=email],input[type=password],input[type=search],texta
   .saved-combination-fragrance-row{padding-left:5px!important;padding-right:5px!important;}
   .saved-combination-fragrance-name{font-size:10px!important;}
   .saved-combination-colors>span{width:11px!important;flex-basis:11px!important;}
+}
+</style>
+
+
+<style id="olfaculator-account-recovery-styles">
+.account-backup-tools{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin:0 0 14px;
+  padding:0 0 12px;
+  border-bottom:1px solid var(--line);
+}
+.account-backup-tools button{
+  min-height:34px;
+  padding:7px 11px;
+  font-size:9px;
+  letter-spacing:.045em;
+}
+.account-backup-note{
+  flex:1 1 210px;
+  min-width:150px;
+  color:var(--muted);
+  font-size:9px;
+  line-height:1.45;
+}
+@media(max-width:520px){
+  .account-backup-tools{gap:6px;}
+  .account-backup-tools button{flex:1 1 calc(50% - 6px);font-size:8px;padding:7px 8px;}
+  .account-backup-note{flex-basis:100%;padding-top:2px;}
 }
 </style>
 
