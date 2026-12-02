@@ -5289,17 +5289,85 @@ async function signOutAccountWithRecovery(){
 }
 signOutAccount=signOutAccountWithRecovery;
 
-const olfactraOriginalSaveFragrance=saveCurrentFragrance;
 saveCurrentFragrance=async function(prefix){
+  if(!requireAccount("Saving fragrances requires a free OLFACULATOR account. Sign in or create one to keep this fragrance in your personal collection.",()=>saveCurrentFragrance(prefix),"save-fragrance:"+prefix))return;
   const ownerId=recoveryOwnerId();
-  await olfactraOriginalSaveFragrance(prefix);
-  if(ownerId && ownerId===recoveryOwnerId())writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+  const epoch=olfactraAccountEpoch;
+  const saved=profileForSave(prefix);
+  const name=saved.name,profile=saved.profile;
+  if(!name){showToast("Enter a fragrance name before saving it.","bad");document.getElementById(prefix+"Name").focus();return;}
+  if(!profile.notes.length && !Object.keys(profile.chars).length){showToast("Add at least one characteristic or note before saving.","bad");return;}
+  const existing=olfactraLibrary.find(item=>norm(item.name)===norm(name));
+  const record={user_id:ownerId,name:name,profile:profile,updated_at:new Date().toISOString()};
+  if(existing && existing.id)record.id=existing.id;
+  const {data,error}=await olfactraSupabase.from("fragrances").upsert(record,{onConflict:"id"})
+    .select("id,name,profile,created_at,updated_at").single();
+  if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return;
+  if(error){showToast("Save failed: "+error.message,"bad");return;}
+  const idx=olfactraLibrary.findIndex(row=>row.id===data.id);
+  if(idx>=0)olfactraLibrary[idx]=data;else olfactraLibrary.push(data);
+  renderFragranceLibrary();
+  writeRecoveryCollection(ownerId,"fragrances",olfactraLibrary);
+  showToast(existing ? "Updated “"+name+"” in your collection." : "Saved “"+name+"” to your collection.","good");
 };
-const olfactraOriginalSaveCombination=confirmSaveCurrentCombination;
 confirmSaveCurrentCombination=async function(event){
+  if(event)event.preventDefault();
+  if(!pendingCombinationSave || !olfactraSession || !olfactraSupabase)return;
   const ownerId=recoveryOwnerId();
-  await olfactraOriginalSaveCombination(event);
-  if(ownerId && ownerId===recoveryOwnerId())writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+  const epoch=olfactraAccountEpoch;
+  const name=String(document.getElementById("saveCombinationName")?.value||"").trim();
+  if(!name){showToast("Enter a name for this combination.","bad");document.getElementById("saveCombinationName")?.focus();return;}
+  const a=profileForSave("a"),b=profileForSave("b");
+  if(!a.profile.notes.length && !Object.keys(a.profile.chars).length){showToast("Add at least one characteristic or note to Fragrance A first.","bad");return;}
+  if(!b.profile.notes.length && !Object.keys(b.profile.chars).length){showToast("Add at least one characteristic or note to Fragrance B first.","bad");return;}
+  calculate();
+  const score=Math.max(0,Math.min(100,parseInt(document.getElementById("score")?.textContent||"0",10)||0));
+  const tier=(document.getElementById("tier")?.textContent||"F-tier").replace(/-tier/i,"").trim().toUpperCase();
+  const payload={user_id:ownerId,name:name,fragrance_a:a,fragrance_b:b,score:score,tier:tier,updated_at:new Date().toISOString()};
+  const {data,error}=await olfactraSupabase.from("saved_combinations").insert(payload)
+    .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at").single();
+  if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return;
+  if(error){showToast("Could not save combination: "+error.message,"bad");return;}
+  olfactraCombinations.unshift(data);
+  renderSavedCombinations();
+  writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+  closeSaveCombinationDialog();
+  showToast("Saved “"+name+"” with a score of "+score+"/100 ("+tier+"-tier).","good");
+};
+renameSavedCombination=function(id){
+  const ownerId=recoveryOwnerId();
+  if(!ownerId || !olfactraSupabase){showAuthScreen("Sign in is required to rename saved combinations.");return;}
+  const item=olfactraCombinations.find(row=>row.id===id);
+  if(!item)return;
+  openThemeActionDialog({
+    eyebrow:"EDIT YOUR COLLECTION",
+    title:"Rename combination",
+    message:"Choose a new name for this saved pairing. Both fragrance profiles, their colours and the recorded score will remain unchanged.",
+    inputLabel:"Combination name",
+    inputValue:item.name,
+    inputPlaceholder:"Enter combination name",
+    confirmLabel:"Save name",
+    onConfirm:async raw=>{
+      const name=String(raw||"").trim().replace(/\\s+/g," ");
+      if(!name){showToast("A combination name cannot be empty.","bad");return false;}
+      if(name.length>80){showToast("Combination names must be 80 characters or fewer.","bad");return false;}
+      const epoch=olfactraAccountEpoch;
+      const updatedAt=new Date().toISOString();
+      const {data,error}=await olfactraSupabase.from("saved_combinations")
+        .update({name:name,updated_at:updatedAt})
+        .eq("id",id).eq("user_id",ownerId)
+        .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at").maybeSingle();
+      if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
+      if(error){showToast("Could not rename combination: "+error.message,"bad");return false;}
+      if(!data){showToast("This combination was not found in the signed-in account.","bad");return false;}
+      const index=olfactraCombinations.findIndex(row=>row.id===id);
+      if(index>=0)olfactraCombinations[index]=data;
+      renderSavedCombinations();
+      writeRecoveryCollection(ownerId,"combinations",olfactraCombinations);
+      showToast("Combination renamed.","good");
+      return true;
+    }
+  });
 };
 
 persistLibraryRecord=async function(item){
@@ -5387,6 +5455,10 @@ function cleanBackupProfile(raw){
   });
   return {chars:chars,notes:notes,colors:colors};
 }
+function cleanBackupTimestamp(value){
+  if(typeof value!=="string" || !value.trim())return undefined;
+  return Number.isFinite(Date.parse(value)) ? value : undefined;
+}
 function cleanBackupFragrance(raw){
   if(!raw || typeof raw!=="object")return null;
   const name=String(raw.name||"").trim().slice(0,120);
@@ -5394,7 +5466,7 @@ function cleanBackupFragrance(raw){
   return {
     name:name,
     profile:cleanBackupProfile(raw.profile),
-    created_at:typeof raw.created_at==="string" ? raw.created_at : undefined
+    created_at:cleanBackupTimestamp(raw.created_at)
   };
 }
 function cleanBackupPairFragrance(raw){
