@@ -3201,7 +3201,32 @@ Projection and Complexity contribute up to 35 points; ranked note relationships 
 </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script id="olfaculator-supabase-sdk-loader">
+/* Load the official Supabase UMD client with a second CDN fallback. */
+window.OLFACULATOR_SUPABASE_SDK_READY = (function(){
+  const sources = [
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0",
+    "https://unpkg.com/@supabase/supabase-js@2.120.0"
+  ];
+  let index = 0;
+  function loadNext(){
+    if(window.supabase && typeof window.supabase.createClient === "function")return Promise.resolve(true);
+    if(index >= sources.length)return Promise.resolve(false);
+    return new Promise(resolve=>{
+      const script=document.createElement("script");
+      script.src=sources[index++];
+      script.async=true;
+      script.onload=()=>resolve(
+        window.supabase && typeof window.supabase.createClient === "function"
+          ? true : loadNext()
+      );
+      script.onerror=()=>resolve(loadNext());
+      document.head.appendChild(script);
+    });
+  }
+  return loadNext();
+})();
+</script>
 <script>
 /* =========================================================
    FRAGRANCE LAYERING ANALYST v6
@@ -4477,7 +4502,10 @@ function showAuthScreen(reason,action,intent){
   if(intent){try{sessionStorage.setItem(OLFACTRA_PENDING_AUTH_KEY,intent);}catch(e){}}
   const intro=document.getElementById('authIntro');
   if(intro&&reason)intro.textContent=reason;
-  authMessage(cloudIsConfigured()?'':'Account saving is not connected yet. The site owner must configure Supabase before accounts can be created.');
+  const setupMessage = !cloudIsConfigured()
+    ? 'Account saving is not connected yet. The site owner must configure Supabase before accounts can be created.'
+    : (!olfactraSupabase ? (window.OLFACULATOR_AUTH_BOOT_ERROR || 'The account service is still initializing. Try again in a moment.') : '');
+  authMessage(setupMessage, !!setupMessage);
   document.getElementById('authScreen').hidden=false;
   document.getElementById('authScreen').setAttribute('aria-modal','true');
 }
@@ -4572,7 +4600,18 @@ document.addEventListener('keydown',event=>{
 });
 async function submitAccountForm(event){
   event.preventDefault();
-  if(!cloudIsConfigured()||!olfactraSupabase){authMessage('Account storage is not configured yet. The site owner must connect the Supabase project before sign-in or registration can work.',true);return;}
+  if(!cloudIsConfigured()){
+    authMessage('Account storage is not configured yet. The site owner must connect the Supabase project before sign-in or registration can work.',true);
+    return;
+  }
+  if(!olfactraSupabase){
+    const message=window.OLFACULATOR_AUTH_BOOT_ERROR ||
+      (window.supabase?.createClient
+        ? 'The account service is still initializing. Please try again.'
+        : 'The sign-in library could not be loaded. Check your connection and refresh the page.');
+    authMessage(message,true);
+    return;
+  }
   const email=document.getElementById('authEmail').value.trim();
   const password=document.getElementById('authPassword').value;
   const name=document.getElementById('authName').value.trim();
@@ -5084,7 +5123,9 @@ async function bootOlfactraAccounts(){
         else if(!session&&olfactraSession){clearAccountView(true);}
       });
     }catch(error){
-      olfactraSupabase=null;showToast('Account service could not be reached: '+error.message,'bad');
+      olfactraSupabase=null;
+      window.OLFACULATOR_AUTH_BOOT_ERROR='The account service could not be initialized: '+(error.message||'unknown error');
+      showToast(window.OLFACULATOR_AUTH_BOOT_ERROR,'bad');
     }
   }
   updateAccountControls();renderFragranceLibrary();renderSavedCombinations();installDropTargets();
@@ -5172,10 +5213,22 @@ async function refreshFragranceLibraryWithRecovery(){
     renderFragranceLibrary();
     return false;
   }
-  const {data,error}=await olfactraSupabase.from("fragrances")
-    .select("id,name,profile,created_at,updated_at")
-    .eq("user_id",ownerId)
-    .order("name",{ascending:true});
+  let response;
+  try{
+    response=await olfactraSupabase.from("fragrances")
+      .select("id,name,profile,created_at,updated_at")
+      .eq("user_id",ownerId)
+      .order("name",{ascending:true});
+  }catch(error){
+    if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
+    if(applyLocalRecovery("fragrances",ownerId)){
+      showToast("Cloud collection could not be reached. Showing this account’s saved device copy until sync is available.","bad");
+    }else{
+      showToast("Could not reach cloud collection: "+(error.message||"network error"),"bad");
+    }
+    return false;
+  }
+  const {data,error}=response;
   if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
   if(error){
     if(applyLocalRecovery("fragrances",ownerId)){
@@ -5204,11 +5257,23 @@ async function refreshSavedCombinationsWithRecovery(){
     renderSavedCombinations();
     return false;
   }
-  const {data,error}=await olfactraSupabase.from("saved_combinations")
-    .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at")
-    .eq("user_id",ownerId)
-    .order("score",{ascending:false})
-    .order("updated_at",{ascending:false});
+  let response;
+  try{
+    response=await olfactraSupabase.from("saved_combinations")
+      .select("id,name,fragrance_a,fragrance_b,score,tier,created_at,updated_at")
+      .eq("user_id",ownerId)
+      .order("score",{ascending:false})
+      .order("updated_at",{ascending:false});
+  }catch(error){
+    if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
+    if(applyLocalRecovery("combinations",ownerId)){
+      showToast("Cloud combinations could not be reached. Showing this account’s saved device copy until sync is available.","bad");
+    }else{
+      showToast("Could not reach saved combinations: "+(error.message||"network error"),"bad");
+    }
+    return false;
+  }
+  const {data,error}=response;
   if(epoch!==olfactraAccountEpoch || ownerId!==recoveryOwnerId())return false;
   if(error){
     if(applyLocalRecovery("combinations",ownerId)){
@@ -5247,9 +5312,14 @@ async function activateCloudSessionWithRecovery(session){
   olfactraSession=session;
   hideAuthScreen();
   updateAccountControls();
-  await Promise.all([refreshFragranceLibrary(),refreshSavedCombinations()]);
-  if(nextOwner!==recoveryOwnerId())return;
-  if(isNewUser)showToast("Signed in. Your collection is private to this account.","good");
+
+  /* Authentication is complete at this point. Load account data separately so a
+     slow or unreachable Data API cannot leave the sign-in form appearing stuck. */
+  const refreshPromise=Promise.allSettled([
+    refreshFragranceLibrary(),
+    refreshSavedCombinations()
+  ]);
+
   const pending=olfactraPendingAccountAction;
   olfactraPendingAccountAction=null;
   let intent="",profileSnapshot=null;
@@ -5259,21 +5329,38 @@ async function activateCloudSessionWithRecovery(session){
     if(intent && !pending)profileSnapshot=JSON.parse(sessionStorage.getItem(OLFACTRA_PENDING_PROFILE_KEY)||"null");
     sessionStorage.removeItem(OLFACTRA_PENDING_PROFILE_KEY);
   }catch(error){}
-  if(profileSnapshot){
-    if(profileSnapshot.a)applyProfileToSlot("a",profileSnapshot.a);
-    if(profileSnapshot.b)applyProfileToSlot("b",profileSnapshot.b);
-    const totalSelected=[...new Set([...getSelectedNotes("a"),...getSelectedNotes("b")])].length;
-    adjustTheorySliderForSelectionChange(totalSelected);
-    calculate();
-  }
-  if(typeof pending==="function")await pending();
-  else if(intent==="save-fragrance:a")await saveCurrentFragrance("a");
-  else if(intent==="save-fragrance:b")await saveCurrentFragrance("b");
-  else if(intent==="save-combination")await saveCurrentCombination();
-  else if(intent==="open-library")openLibraryPanel();
-  else if(intent==="open-library-a")openLibraryPanel("a");
-  else if(intent==="open-library-b")openLibraryPanel("b");
-  else if(intent==="open-combinations")openCombinationsPanel();
+
+  if(isNewUser)showToast("Signed in. Your collection is private to this account.","good");
+
+  const finishAfterRefresh=async()=>{
+    const results=await refreshPromise;
+    if(nextOwner!==recoveryOwnerId())return;
+    const rejected=results.filter(result=>result.status==="rejected");
+    if(rejected.length){
+      const reason=rejected[0].reason && rejected[0].reason.message;
+      showToast("Signed in successfully, but the collection could not finish syncing."+(reason?" "+reason:"")+" You can retry from My Collection.","bad");
+    }
+    if(profileSnapshot){
+      if(profileSnapshot.a)applyProfileToSlot("a",profileSnapshot.a);
+      if(profileSnapshot.b)applyProfileToSlot("b",profileSnapshot.b);
+      const totalSelected=[...new Set([...getSelectedNotes("a"),...getSelectedNotes("b")])].length;
+      adjustTheorySliderForSelectionChange(totalSelected);
+      calculate();
+    }
+    if(typeof pending==="function")await pending();
+    else if(intent==="save-fragrance:a")await saveCurrentFragrance("a");
+    else if(intent==="save-fragrance:b")await saveCurrentFragrance("b");
+    else if(intent==="save-combination")await saveCurrentCombination();
+    else if(intent==="open-library")openLibraryPanel();
+    else if(intent==="open-library-a")openLibraryPanel("a");
+    else if(intent==="open-library-b")openLibraryPanel("b");
+    else if(intent==="open-combinations")openCombinationsPanel();
+  };
+  finishAfterRefresh().catch(error=>{
+    if(nextOwner===recoveryOwnerId()){
+      showToast("You are signed in, but a follow-up account action failed: "+(error.message||"unknown error"),"bad");
+    }
+  });
 }
 activateCloudSession=activateCloudSessionWithRecovery;
 
@@ -5669,7 +5756,26 @@ window.addEventListener("online",function(){
 });
 </script>
 <script id="olfaculator-account-boot">
-bootOlfactraAccounts();
+(async function(){
+  let sdkReady=false;
+  try{
+    sdkReady=await (window.OLFACULATOR_SUPABASE_SDK_READY ||
+      Promise.resolve(!!window.supabase?.createClient));
+  }catch(error){
+    sdkReady=false;
+    window.OLFACULATOR_AUTH_BOOT_ERROR='The Supabase sign-in library could not be loaded: '+(error.message||'unknown error');
+  }
+  if(!sdkReady || !window.supabase?.createClient){
+    window.OLFACULATOR_AUTH_BOOT_ERROR='The Supabase sign-in library could not load from either CDN. Check your connection and refresh the page.';
+    updateAccountControls();
+    renderFragranceLibrary();
+    renderSavedCombinations();
+    installDropTargets();
+    return;
+  }
+  window.OLFACULATOR_AUTH_BOOT_ERROR='';
+  await bootOlfactraAccounts();
+})();
 </script>
 
 
