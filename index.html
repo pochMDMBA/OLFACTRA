@@ -5109,23 +5109,66 @@ async function verifyEmailCallbackIfPresent(){
   return true;
 }
 async function bootOlfactraAccounts(){
-  const configured=cloudIsConfigured()&&window.supabase?.createClient;
-  if(configured){
-    const config=window.OLFACULATOR_SUPABASE_CONFIG||window.OLFACTRA_SUPABASE_CONFIG;
+  if(cloudIsConfigured()){
     try{
-      olfactraSupabase=window.supabase.createClient(config.url,config.anonKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
-      await verifyEmailCallbackIfPresent();
-      const {data,error}=await olfactraSupabase.auth.getSession();
-      if(error)throw error;
-      if(data.session){await activateCloudSession(data.session);if(/[?&](?:code|token_hash|type|error)=/.test(window.location.search)||/(?:access_token|refresh_token|type)=/.test(window.location.hash))cleanAuthCallbackUrl();}
-      olfactraSupabase.auth.onAuthStateChange((event,session)=>{
-        if(session&&(!olfactraSession||olfactraSession.user.id!==session.user.id))setTimeout(()=>activateCloudSession(session),0);
-        else if(!session&&olfactraSession){clearAccountView(true);}
+      // The SDK loader tries the primary CDN and a fallback asynchronously.
+      // Wait for both attempts before deciding that the account service is absent.
+      const sdkReady=window.OLFACULATOR_SUPABASE_SDK_READY
+        ? await window.OLFACULATOR_SUPABASE_SDK_READY
+        : !!window.supabase?.createClient;
+      if(!sdkReady||!window.supabase||typeof window.supabase.createClient!=='function'){
+        throw new Error('The Supabase sign-in library could not be loaded. Check your connection and reload OLFACULATOR.');
+      }
+      const config=window.OLFACULATOR_SUPABASE_CONFIG||window.OLFACTRA_SUPABASE_CONFIG;
+      olfactraSupabase=window.supabase.createClient(config.url,config.anonKey,{
+        auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,flowType:'implicit'}
       });
+
+      // Register session changes immediately after creating the client. A failed
+      // restore or expired email link must not prevent future password sign-ins.
+      olfactraSupabase.auth.onAuthStateChange((event,session)=>{
+        if(session&&(!olfactraSession||olfactraSession.user.id!==session.user.id)){
+          setTimeout(()=>{
+            Promise.resolve(activateCloudSession(session)).catch(error=>{
+              console.error('OLFACULATOR could not activate the signed-in account:',error);
+              showToast('You are signed in, but your collection could not be opened. Refresh My Collection to retry.','bad');
+            });
+          },0);
+        }else if(!session&&olfactraSession){
+          clearAccountView(true);
+        }
+      });
+
+      try{
+        await verifyEmailCallbackIfPresent();
+      }catch(callbackError){
+        cleanAuthCallbackUrl();
+        authMessage('The email confirmation link could not be verified. You can still sign in with your email and password, or request a new confirmation email. '+(callbackError.message||''),true);
+        showToast('Email confirmation could not be completed. Normal sign-in is still available.','bad');
+      }
+
+      try{
+        const {data,error}=await olfactraSupabase.auth.getSession();
+        if(error)throw error;
+        if(data.session){
+          try{
+            await activateCloudSession(data.session);
+          }catch(activationError){
+            console.error('OLFACULATOR could not restore the saved account view:',activationError);
+            showToast('Your session was found, but the saved collection could not finish loading. You can retry from My Collection.','bad');
+          }
+          if(/[?&](?:code|token_hash|type|error)=/.test(window.location.search)||/(?:access_token|refresh_token|type)=/.test(window.location.hash))cleanAuthCallbackUrl();
+        }
+      }catch(sessionError){
+        console.warn('OLFACULATOR could not restore the previous session:',sessionError);
+        showToast('Your previous sign-in could not be restored. Please sign in again.','bad');
+      }
     }catch(error){
-      olfactraSupabase=null;
-      window.OLFACULATOR_AUTH_BOOT_ERROR='The account service could not be initialized: '+(error.message||'unknown error');
-      showToast(window.OLFACULATOR_AUTH_BOOT_ERROR,'bad');
+      // Only initialization errors reach here. Never clear an already-created
+      // client because a callback or stored-session request failed.
+      if(!olfactraSupabase)window.OLFACULATOR_AUTH_BOOT_ERROR='The account service could not be initialized: '+(error.message||'unknown error');
+      console.error('OLFACULATOR account initialization failed:',error);
+      showToast(window.OLFACULATOR_AUTH_BOOT_ERROR||'Account initialization needs attention. You can retry by reloading the page.','bad');
     }
   }
   updateAccountControls();renderFragranceLibrary();renderSavedCombinations();installDropTargets();
