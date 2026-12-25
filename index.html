@@ -3113,6 +3113,7 @@ button{-webkit-tap-highlight-color:transparent;}
     <button type="button" class="collection-close" aria-label="Close icon picker" onclick="this.closest('dialog').close()"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15"/></svg></button>
   </div>
   <div class="icon-options"></div>
+  <span id="iconTip" aria-hidden="true" hidden></span>
   <div id="iconFeedback" role="status"></div>
 </dialog>
 <div class="collection-screen" id="combinationsScreen" hidden onclick="if(event.target===this)closeCollectionPanels()">
@@ -3123,7 +3124,7 @@ button{-webkit-tap-highlight-color:transparent;}
           <h2 id="combinationsDialogTitle">My Combinations</h2>
           <span id="combinationCount" role="status"></span>
         </div>
-        <p class="library-subtitle" id="combinationsSubtitle">Saved scores, highest first. Tap either icon to change it.</p>
+        <p class="library-subtitle" id="combinationsSubtitle">Saved scores, highest first.</p>
       </div>
       <button type="button" class="collection-close" aria-label="Close combinations" title="Close" onclick="closeCollectionPanels()"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5L15 15M15 5L5 15"/></svg></button>
     </div>
@@ -4801,7 +4802,7 @@ async function saveCurrentFragrance(prefix){
   showToast(existing?`Updated “${name}” in your collection.`:`Saved “${name}” to your collection.`,'good');
 }
 // Only these local drawings can be selected or restored from a backup.
-const fragranceIcons={
+const originalFragranceIcons={
   Blossom:'<circle cx="12" cy="12" r="2.6"/><path d="M8 6.5a4 4 0 1 1 8 0 4 4 0 1 1 4 7 4.2 4.2 0 0 1-8 4.5 4.2 4.2 0 0 1-8-4.5 4 4 0 1 1 4-7Z"/>',
   Lotus:'<path d="M12 20C7 15 6 10 12 3c6 7 5 12 0 17ZM8.4 10C6 8 4 8 2 8c0 7 4 12 10 12s10-5 10-12c-2 0-4 0-6.4 2M2 17c1.5 3 5 4 10 3 5 1 8 0 10-3"/>',
   Lavender:'<path d="M9 22 16 3M15 6c-1-2 0-4 2-5 1 2 0 4-2 5Zm-1 3c-3 0-4-2-4-5 3 1 4 2 4 5Zm0 0c1-3 3-4 6-3-1 2-3 4-6 3Zm-2 5c-3 0-4-2-4-5 3 1 4 2 4 5Zm0 0c1-3 3-4 6-3-1 2-3 4-6 3Zm-2 5c-3-1-5-3-6-5m6 5c2-2 4-3 7-2"/>',
@@ -4827,6 +4828,62 @@ const fragranceIcons={
   Flame:'<path d="M10 2c1 5-5 8-5 13a7 7 0 0 0 14 0c0-3-1-5-3-7 0 2-1 3-2 4 1-4-1-8-4-10Zm2 20c-5-1-3-5 0-8 3 3 5 7 0 8Z"/>',
   Sparkle:'<path d="M10 3c1 7 2 8 9 10-7 1-8 2-9 9-1-7-2-8-8-9 6-2 7-3 8-10ZM18 2v6m-3-3h6m-1 12v4m-2-2h4"/>'
 };
+const fragranceIcons={
+  ...originalFragranceIcons,
+  // Fruit
+  "Lemon":'<path d="M4 14C3 8 9 3 15 4c2-3 6-1 5 2 3 4-1 13-9 14l-3-.2C5 23 1 20 4 17ZM7 12c.6-2 2-3.6 4-4.5"/>',
+  "Orange":'<circle cx="12" cy="14" r="8"/><path d="M12 6c-1-3-4-4-7-4 1 3 4 5 7 4Zm0 0c0-2 2-3 4-4M7 14a5 5 0 0 1 3-4.5"/>',
+  "Pear":'<path d="M8 9c0-5 8-5 8 0 0 3 4 3 4 7 0 4-3 6-8 6s-8-2-8-6c0-4 4-4 4-7Zm4-3 2-4m-2 3C11 2 8 1 5 2c2 3 4 4 7 3ZM7.5 16c0 1 .5 2 1.5 2.5"/>',
+  "Peach":'<path d="M12 8C7 4 2 8 3 13c.6 4.5 4 7.5 9 9 5-1.5 8.4-4.5 9-9 1-5-4-9-9-5Zm0 0c3 3 3 7 1 10m-1-10C10 4 8 2 4 2c1 4 4 6 8 6Zm0 0c1-4 4-6 8-6-1 3-4 5-8 6Z"/>',
+  "Strawberry":'<path d="M7 7C0 8 5 20 12 22 19 20 24 8 17 7M12 2l2 3 5-1-3 4 1 2-5-2-5 2 1-3-3-3 5 1ZM8 13v.3m4-1.8v.3m4 1.2v.3m-6 3v.3m4-.3v.3M12 19v.2"/>',
+  "Pineapple":'<rect x="5" y="7.5" width="14" height="14.5" rx="6"/><path d="M9 8 6 3l4 2 2-4 2 4 4-2-3 5M7 10l10 10M5 14l8 8m-2-14 8 8m-2-6L7 20m12-6-8 8m2-14-8 8"/>',
+  "Watermelon":'<path d="M2 7h20a10 10 0 0 1-20 0Zm3 0a7 7 0 0 0 14 0M9 10l-.4.6M12 10v1m3-1 .4.6"/>',
+  "Coconut":'<g transform="rotate(-20 12 12)"><ellipse cx="12" cy="9" rx="10" ry="5"/><ellipse cx="12" cy="9" rx="6.5" ry="2.1"/><path d="M2 9c0 16 20 16 20 0M6 15l1 1.5M10 16l.3 1.7"/></g>',
+  "Pomegranate":'<path d="M9 6 8 2l4 2 4-2-1 4a8 8 0 1 1-6 0Z"/><circle cx="12" cy="14" r="5"/><path d="m12 14 4-3m-4 3-4-3m4 3v5"/>',
+  "Fig":'<path d="M12 2c-1 5-8 8-8 13a8 7 0 0 0 16 0c0-5-7-8-8-13Zm0 7c-1 2-4.5 4-4.5 6.5a4.5 3.5 0 0 0 9 0C16.5 13 13 11 12 9ZM12 14v2"/>',
+  "Berries":'<circle cx="7.5" cy="12" r="4.5"/><circle cx="16.5" cy="12" r="4.5"/><path d="M7.5 17c0 6 9 6 9 0M12 9C11 4 8 2 4 3c1 3 4 5 8 6Zm0 0c1-5 4-7 8-6-1 3-4 5-8 6ZM6 11h.4m8.6 0h.4M11 18h.4"/>',
+  "Kiwi":'<ellipse cx="12" cy="12" rx="9.5" ry="9.5"/><ellipse cx="12" cy="12" rx="2.2" ry="3.5"/><path d="M12 5v1m0 12v1m-7-7h1m12 0h1M7.5 7l.6.8m7.8 8.4.6.8M7.5 17l.6-.8m7.8-8.4.6-.8"/>',
+  // Flowers, foliage and woods
+  "Tulip":'<path d="M12 22v-9M4 15c5 0 8 3 8 7-4 0-7-2-8-7Zm16 0c-5 0-8 3-8 7 4 0 7-2 8-7ZM5 3l4 3 3-4 3 4 4-3v4a7 6 0 0 1-14 0Z"/>',
+  "Daisy":'<circle cx="12" cy="12" r="3"/><path transform="rotate(0 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(45 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(90 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(135 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(180 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(225 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(270 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/><path transform="rotate(315 12 12)" d="M10.8 9C6 0 18 0 13.2 9"/>',
+  "Jasmine":'<circle cx="12" cy="12" r="1.6"/><path transform="rotate(0 12 12)" d="M12 10.4C7 7 10 3 15 2c-1.5 3 2 5-1.5 9.5"/><path transform="rotate(72 12 12)" d="M12 10.4C7 7 10 3 15 2c-1.5 3 2 5-1.5 9.5"/><path transform="rotate(144 12 12)" d="M12 10.4C7 7 10 3 15 2c-1.5 3 2 5-1.5 9.5"/><path transform="rotate(216 12 12)" d="M12 10.4C7 7 10 3 15 2c-1.5 3 2 5-1.5 9.5"/><path transform="rotate(288 12 12)" d="M12 10.4C7 7 10 3 15 2c-1.5 3 2 5-1.5 9.5"/>',
+  "Lily bells":'<path d="M6 22C3 12 6 3 15 3c2 0 3 1 3 3M6 21c0-4 2-6 5-6M5 13c0-3 3-5 6-5m-3 4 1-2a2 2 0 0 1 4 0l1 2Zm7-2 1-2a2 2 0 0 1 4 0l1 2ZM9 19l1-2a2 2 0 0 1 4 0l1 2Zm2 1h2m4-9h2m-8 2h1"/>',
+  "Fern":'<path d="M4 22 19 2m-1 2-3 .5.5 3M13 9l-.5-5M13 9l6-1M10 13l-.5-7M10 13l8-1M7 17l-1-7m1 7 8-1M5 20l-2-5m2 5 6-.5"/>',
+  "Eucalyptus":'<path d="M6 22 16 6"/><ellipse cx="17.5" cy="4" rx="3.5" ry="2.2" transform="rotate(-28 17.5 4)"/><ellipse cx="11" cy="7" rx="2.3" ry="3.7" transform="rotate(-30 11 7)"/><ellipse cx="16.5" cy="11.5" rx="4.2" ry="2.4" transform="rotate(-12 16.5 11.5)"/><ellipse cx="6.4" cy="13" rx="2.5" ry="4" transform="rotate(-32 6.4 13)"/><ellipse cx="12.5" cy="18" rx="4.2" ry="2.5" transform="rotate(-10 12.5 18)"/>',
+  "Wheat":'<path d="M3 21 16 8m0 0c-1-4 1-6 6-6 0 4-2 7-6 6Zm-4 4c-4-2-4-5-3-8 3 2 4 4 3 8Zm0 0c2 4 5 4 8 3-2-3-4-4-8-3Zm-4 4c-4-2-4-5-3-8 3 2 4 4 3 8Zm0 0c2 4 5 4 8 3-2-3-4-4-8-3Z"/>',
+  "Bamboo":'<path d="M7 2v20M11 2v20M6 7h6m-6 8h6M11 8c1-4 5-6 10-6-2 4-5 6-10 6Zm0 0c4 0 7 2 9 5-5 0-7-1-9-5Zm-4 7c0-3-2-5-5-6 0 3 1 5 5 6Z"/>',
+  "Cactus":'<path d="M9 22v-6H7c-3 0-5-2-5-5V9a2 2 0 1 1 4 0v2q0 1 1 1h2V5a3 3 0 1 1 6 0v10h2q1 0 1-1v-3a2 2 0 0 1 4 0v3c0 3-2 5-5 5h-2v3M6 22h12"/>',
+  "Oak":'<path d="M8 17a5 5 0 0 1-3-9 4 4 0 0 1 3-4 5 5 0 0 1 9 1 4 4 0 0 1 3 5 4.5 4.5 0 0 1-5 7M12 22V9m-4 3 4 4 4-5M8 22h8"/>',
+  "Sandalwood":'<g transform="rotate(-27 12 12)"><ellipse cx="6.5" cy="12" rx="4.5" ry="7"/><ellipse cx="6.5" cy="12" rx="1.5" ry="3"/><path d="M6 5h11c6 0 6 14 0 14H6m5-10h6m-3 3h7m-10 3h6"/></g>',
+  "Mushroom":'<path d="M3 13c-1 0-1-1-1-2a10 9 0 0 1 20 0q0 2-1 2ZM9 13v3l-1 4q0 2 4 2t4-2l-1-4v-3"/><circle cx="8" cy="8" r="1.5"/><circle cx="15" cy="6" r="1"/><path d="M17 10h.5"/>',
+  // Gourmand, spice and smoke
+  "Vanilla pods":'<path d="M4 20C7 14 9 6 16 2c1 6-5 15-12 18Zm6 2c5-6 7-13 11-16 1 6-4 14-11 16ZM8 14l3-5"/>',
+  "Cinnamon":'<g transform="rotate(36 12 12)"><circle cx="8" cy="18" r="3.6"/><circle cx="16" cy="18" r="3.6"/><path d="M4.5 18V6c0-4 7-4 7 0v12m1 0V6c0-4 7-4 7 0v12M8 18c0-2 3-1 3 1m5-1c0-2 3-1 3 1M8 6v5m8-5v5"/></g>',
+  "Chilli":'<path d="M15 5c3 0 5 2 5 5 0 6-8 12-18 11 5-3 8-5 9-11 0-3 1-5 4-5Zm-4 5 3-1 2 3 4-2m-4-5q1-4 5-3"/>',
+  "Cacao":'<path d="M3 20C1 10 6 4 18 5c3 8-4 17-15 15ZM18 5l3-3M3 20C7 13 10 8 18 5 15 13 10 18 3 20ZM5 10l8 8M10 6l7 7"/>',
+  "Chocolate":'<g transform="rotate(28 12 12)"><path d="M5 3h7a3 3 0 0 0 4 3q0 3 3 3v13H5ZM5 10h14M5 16h14M12 10v12M8 6v1m0 6v.5m7-.5v.5M8 19v.5m7-.5v.5"/></g>',
+  "Cupcake":'<path d="M4 13a3 3 0 0 1 2-5c0-3 2-4 5-4l1-2c6 2 6 4 6 6a3 3 0 0 1 2 5Zm0 0 2 9h12l2-9M6 8c2 1 8 1 11-1M9 16l.5 3M15 16l-.5 3"/>',
+  "Cream":'<path d="M7 12h10l-5 10-5-10Zm0 0a3 3 0 0 1-2-5 7 6 0 0 1 14 0 3 3 0 0 1-2 5M5 7h14M9 13l5 5"/>',
+  "Cookie":'<path d="M12 2a4 4 0 0 0 5 5 4 4 0 0 0 5 5A10 10 0 1 1 12 2Z"/><circle cx="8" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><path d="M8 16h.3M12 12h.3m6-9h.4M21 7h.3"/>',
+  "Almond":'<path d="M19 3C11 3 3 8 4 16c0 4 4 6 8 5 7-2 9-11 7-18Zm-2 3-9 9m8-4-6 7m-3-7 3-3"/>',
+  "Incense":'<path d="M2 18h20l-3 3H5ZM6 18l10-11m0-3c2-2 6-1 5 2-1 2-3 2-2 5M6 5c2-1 7 0 6 3"/>',
+  "Candle":'<path d="M5 10h14v12H5ZM12 10V7m0 0c-3 0-3-3 0-6 3 3 3 6 0 6ZM5 14q2 2 4 0t4 0 4 0l2-1M9 17v2"/>',
+  "Smoke":'<path d="M8 21c-6-8 11-7 4-15m1 15C6 15 24 11 16 2M5 15c-4-5 7-6 3-12M18 20c-2-3 4-4 2-8"/>',
+  // Sea, sky and earth
+  "Seashell":'<path d="M8 19 2 10q-1-4 3-4 1-4 5-3 2-2 4 0 4-1 5 3 4 0 3 4l-6 9Zm0 0-1 2h10l-1-2M5 6l5 13M19 6l-5 13M10 3l1.5 16M14 3l-1.5 16"/>',
+  "Coral":'<path d="M12 22V5m0 8c-6 0-9-4-9-9m5 8V5m4 12c6-1 9-5 9-10m-4 8V7m0 4-5-3M5 21h14M3 12q2 5 9 6m5-11 3-4"/>',
+  "Peaks":'<path d="M2 20 10 4l4 8 3-6 5 14Zm4-8 3-2 3 2 1-2m1 2 2 4"/>',
+  "Rain":'<path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 4 4 0 0 1 2 7M8 13l-2 5m8-5-3 8m7-5-2 5"/>',
+  "Lightning":'<path d="M13 2 4 14h7l-1 8 10-13h-8Z"/>',
+  "Rainbow":'<path d="M2 17v-2a10 10 0 0 1 20 0v2M5.5 17v-2a6.5 6.5 0 0 1 13 0v2M9 17v-2a3 3 0 0 1 6 0v2"/>',
+  "Sunset":'<path d="M2 15h20M6 15a6 6 0 0 1 12 0M12 2v3m-9 1 2 2m16-2-2 2M4 18h16m-12 3h8"/>',
+  "Comet":'<path d="m7 10 2.5 3.5 4.5.5-3 3 .8 4.5-4-2-4 2 .8-4.5-3-3 4.5-.5ZM10 9l6-6m-3 8 9-9m-6 11 5-5"/>',
+  "Butterfly":'<path d="M12 10C7 3 1 1 2.5 8q.5 4 4.5 5c-7 5 2 12 5 2 3 10 12 3 5-2q4-1 4.5-5C23 1 17 3 12 10Zm0 0v5m0-5-2-7m2 7 2-7"/>',
+  "Bee":'<g transform="rotate(35 12 12)"><ellipse cx="12" cy="13" rx="5" ry="8"/><path d="M7.5 10h9m-9.5 4h10m-9 3h8M8 8C1 2 0 17 7 15M16 8c7-6 8 9 1 7M10 5 8 2m6 3 2-3m-4 19v2"/></g>',
+  "Feather":'<path d="M3 22 16 9M5 20v-6L15 4a4 4 0 1 1 6 6l-3 3h-4l2 2-5 5H5Zm4-4v-5"/>',
+  "Amber":'<path d="M6 4h12l4 6-10 11L2 10Zm-4 6h20M9 10l3-6 3 6-3 11Zm-3-6 3 6m9-6-3 6"/>'
+};
+const originalIconNames=Object.keys(originalFragranceIcons);
 const iconNames=Object.keys(fragranceIcons);
 function validIcon(name){
   return typeof name==='string' && Object.hasOwn(fragranceIcons,name);
@@ -4836,11 +4893,11 @@ function iconDrawing(name){
 }
 function fragranceIcon(item){
   if(validIcon(item?.profile?.icon))return item.profile.icon;
-  // Existing records already have a random UUID. Use it for a stable choice without bulk edits.
+  // Keep legacy UUIDs mapped to the same artwork when the picker grows.
   const seed=item?.id || item?.libraryId || item?.name || 'Fragrance';
   let index=0;
   for(const char of String(seed))index=(index*31+char.codePointAt(0))>>>0;
-  return iconNames[index%iconNames.length];
+  return originalIconNames[index%originalIconNames.length];
 }
 function linkedFragrance(item){
   if(!item)return null;
@@ -4856,50 +4913,65 @@ function linkedFragrance(item){
 function clearSlotIcon(prefix){
   const field=document.getElementById(prefix+'Name');
   delete field.dataset.libraryId;
-  delete field.dataset.pairId;
   delete field.dataset.icon;
-  document.getElementById(prefix+'SlotIcon').replaceChildren();
+  const slotIcon=document.getElementById(prefix+'SlotIcon');
+  slotIcon.removeAttribute('title');
+  slotIcon.replaceChildren();
 }
-function setSlotIcon(prefix,item,pairId=''){
+function setSlotIcon(prefix,item){
   const field=document.getElementById(prefix+'Name');
   const source=item.id?item:linkedFragrance(item);
   const icon=fragranceIcon(source||item);
-  field.dataset.pairId=pairId;
   field.dataset.libraryId=source?.id||'';
   field.dataset.icon=icon;
-  document.getElementById(prefix+'SlotIcon').innerHTML=iconDrawing(icon);
+  const slotIcon=document.getElementById(prefix+'SlotIcon');
+  slotIcon.title=icon;
+  slotIcon.innerHTML=iconDrawing(icon);
 }
-function fragranceIconButton(item,side=''){
-  const source=side?linkedFragrance(item):item;
-  const name=item.name||'Fragrance '+side;
-  const icon=fragranceIcon(source||item);
-  return `<button type="button" class="scent-icon" aria-haspopup="dialog" data-side="${side}"
-    aria-label="Change icon for ${esc(name)}" title="Change icon for ${esc(name)}" onclick="chooseIcon(this)">
-      ${iconDrawing(icon)}
-      <svg class="edit-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 8-8 3 3-8 8-4 1zM9 4l3 3"/></svg>
-    </button>`;
+function fragranceIconButton(item){
+  const icon=fragranceIcon(item);
+  return `<button type="button" class="scent-icon" aria-haspopup="dialog" title="${icon}"
+    aria-label="Change icon for ${esc(item.name)}" onclick="chooseIcon(this)">${iconDrawing(icon)}</button>`;
 }
 
+// Keep the hover label within the viewport even at the edges of a scrolling picker.
+const iconOptions=document.querySelector('#iconPicker .icon-options');
+const iconTip=document.getElementById('iconTip');
+function showIconTip(event){
+  const option=event.target.closest('button[data-icon]');
+  if(!option||event.pointerType==='touch')return;
+  const rect=option.getBoundingClientRect();
+  iconTip.textContent=option.dataset.icon;
+  iconTip.hidden=false;
+  const width=iconTip.offsetWidth;
+  const height=iconTip.offsetHeight;
+  iconTip.style.left=Math.max(6,Math.min(innerWidth-width-6,rect.left+(rect.width-width)/2))+'px';
+  iconTip.style.top=(rect.top>height+8?rect.top-height-6:rect.bottom+6)+'px';
+}
+function hideIconTip(){iconTip.hidden=true;}
+iconOptions.addEventListener('pointerover',showIconTip);
+iconOptions.addEventListener('pointerout',hideIconTip);
+iconOptions.addEventListener('focusin',event=>{
+  if(event.target.matches(':focus-visible'))showIconTip(event);
+});
+iconOptions.addEventListener('focusout',hideIconTip);
+iconOptions.addEventListener('scroll',hideIconTip);
+window.addEventListener('resize',hideIconTip);
+
 function chooseIcon(button){
-  const article=button.closest('article');
-  const side=button.dataset.side;
-  const pair=side && olfactraCombinations.find(row=>row.id===article.dataset.combinationId);
-  const key=side==='A'?'fragrance_a':'fragrance_b';
-  const snapshot=pair?.[key];
-  const entry=side?linkedFragrance(snapshot):olfactraLibrary.find(row=>row.id===article.dataset.fragranceId);
-  const record=entry||pair;
-  const item=entry||snapshot;
-  if(!item||!olfactraSession)return;
+  const card=button.closest('#libraryGrid article[data-fragrance-id]');
+  const item=olfactraLibrary.find(row=>row.id===card?.dataset.fragranceId);
+  if(!card||!item||!olfactraSession)return;
   const picker=document.getElementById('iconPicker');
   const feedback=document.getElementById('iconFeedback');
-  const options=picker.querySelector('.icon-options');
+  const options=iconOptions;
   const selected=fragranceIcon(item);
   const epoch=olfactraAccountEpoch;
   const ownerId=recoveryOwnerId();
-  document.getElementById('iconPickerName').textContent=item.name||'Fragrance '+side;
+  document.getElementById('iconPickerName').textContent=item.name||'Fragrance';
   feedback.textContent='';
   options.innerHTML=iconNames.map(name=>`
-    <button type="button" data-icon="${name}" aria-pressed="${name===selected}">${iconDrawing(name)}<span>${name}</span></button>`).join('');
+    <button type="button" data-icon="${name}" aria-label="${name}" aria-pressed="${name===selected}">${iconDrawing(name)}</button>`).join('');
   const saveChoice=async event=>{
     const icon=event.target.closest('button')?.dataset.icon;
     if(!validIcon(icon)||epoch!==olfactraAccountEpoch)return;
@@ -4907,32 +4979,25 @@ function chooseIcon(button){
     const buttons=options.querySelectorAll('button');
     buttons.forEach(el=>el.disabled=true);
     feedback.textContent='Saving…';
-    // A standalone pair may not have either fragrance saved in My Collection.
-    const profile={...item.profile,icon};
-    const patch=entry?{profile}:{[key]:{...snapshot,profile}};
-    patch.updated_at=new Date().toISOString();
+    const patch={profile:{...item.profile,icon},updated_at:new Date().toISOString()};
     try{
-      let request=olfactraSupabase.from(entry?'fragrances':'saved_combinations')
-        .update(patch).eq('id',record.id).eq('user_id',ownerId);
-      if(record.updated_at)request=request.eq('updated_at',record.updated_at);
+      let request=olfactraSupabase.from('fragrances')
+        .update(patch).eq('id',item.id).eq('user_id',ownerId);
+      if(item.updated_at)request=request.eq('updated_at',item.updated_at);
       const {data,error}=await request.select('id,updated_at').maybeSingle();
       if(epoch!==olfactraAccountEpoch)return;
       if(error)throw error;
       if(!data)throw new Error('Refresh the collection and try again.');
-      const rows=entry?olfactraLibrary:olfactraCombinations;
-      const current=rows.find(row=>row.id===record.id);
+      const current=olfactraLibrary.find(row=>row.id===item.id);
       if(current)Object.assign(current,patch,{updated_at:data.updated_at||patch.updated_at});
-      writeRecoveryCollection(ownerId,entry?'fragrances':'combinations',rows);
-      if(entry)renderFragranceLibrary();
-      else if(document.getElementById(side.toLowerCase()+'Name').dataset.pairId===pair.id){
-        setSlotIcon(side.toLowerCase(),patch[key],pair.id);
-      }
-      if(!entry||document.getElementById('combinationsScreen').hidden)renderSavedCombinations();
+      writeRecoveryCollection(ownerId,'fragrances',olfactraLibrary);
+      renderFragranceLibrary();
+      if(document.getElementById('combinationsScreen').hidden)renderSavedCombinations();
       if(!picker.open||options.onclick!==saveChoice)return;
       picker.close();
-      const grid=document.getElementById(side?'combinationGrid':'libraryGrid');
-      const card=Array.from(grid.children).find(el=>side?el.dataset.combinationId===pair.id:el.dataset.fragranceId===entry.id);
-      card?.querySelector(`[data-side="${side}"]`)?.focus({preventScroll:true});
+      const updatedCard=Array.from(document.getElementById('libraryGrid').children)
+        .find(el=>el.dataset.fragranceId===item.id);
+      updatedCard?.querySelector('.scent-icon')?.focus({preventScroll:true});
     }catch(error){
       if(epoch!==olfactraAccountEpoch||!picker.open||options.onclick!==saveChoice)return;
       feedback.textContent='Could not save the icon. '+error.message;
@@ -4942,11 +5007,14 @@ function chooseIcon(button){
   options.onclick=saveChoice;
   picker.onclose=()=>{
     if(picker.open)return;
+    hideIconTip();
     options.onclick=null;
     document.getElementById('iconPickerName').textContent='';
   };
   picker.showModal();
-  options.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  const current=options.querySelector('[aria-pressed="true"]');
+  current.focus({preventScroll:true});
+  current.scrollIntoView({block:'nearest'});
 }
 function renderFragranceLibrary(resetScroll=false){
   const host=document.getElementById('libraryGrid');
@@ -4956,7 +5024,7 @@ function renderFragranceLibrary(resetScroll=false){
   for(const prefix of ['a','b']){
     const field=document.getElementById(prefix+'Name');
     const saved=olfactraLibrary.find(item=>item.id===field.dataset.libraryId);
-    if(saved)setSlotIcon(prefix,saved,field.dataset.pairId);
+    if(saved)setSlotIcon(prefix,saved);
   }
   if(!document.getElementById('combinationsScreen').hidden)renderSavedCombinations();
   count.textContent='';
@@ -5044,11 +5112,9 @@ function renderSavedCombinations(resetScroll=false){
       if(!index)tint=color;
       return `<span style="background-color:${color}" title="${esc(note)}" aria-label="${esc(note)}"></span>`;
     }).join('');
+    const icon=fragranceIcon(linkedFragrance(fragrance)||fragrance);
     return `<div class="pair-scent" style="--note-1:${tint}">
-      <div class="pair-symbol">
-        ${fragranceIconButton(fragrance,slot)}
-        <span class="pair-slot" aria-label="Fragrance ${slot}">${slot}</span>
-      </div>
+      <span class="scent-icon" role="img" aria-label="${icon}" title="${icon}">${iconDrawing(icon)}</span>
       <span class="pair-name">${esc(name)}</span>
       <span class="pair-swatches" aria-label="${esc(name)} note colours">${swatches||'<i>No notes</i>'}</span>
     </div>`;
@@ -5213,12 +5279,12 @@ function normalizeSavedFragrancePayload(raw){
   });
   return {name:String(item.name||item.fragrance_name||item.title||''),profile:{chars,notes,colors}};
 }
-function applyProfileToSlot(prefix,rawItem,pairId=''){
+function applyProfileToSlot(prefix,rawItem){
   const item=normalizeSavedFragrancePayload(rawItem);
   const profile=item.profile;const chars=profile.chars;const notes=profile.notes;
   const nameField=document.getElementById(prefix+'Name');
   if(nameField)nameField.value=item.name;
-  setSlotIcon(prefix,rawItem,pairId);
+  setSlotIcon(prefix,rawItem);
   axes.forEach(axis=>{
     document.querySelectorAll(`input[name="${prefix}-${axis.id}"]`).forEach(el=>el.checked=false);
     const value=chars[axis.id];
@@ -5292,8 +5358,8 @@ function loadSavedCombination(id){
   if(!olfactraSession){showAuthScreen('Sign in is required to access saved combinations. You can still calculate new pairings as a guest.');return;}
   const item=olfactraCombinations.find(x=>x.id===id);if(!item)return;
   try{
-    const loadedA=applyProfileToSlot('a',item.fragrance_a||{},item.id);
-    const loadedB=applyProfileToSlot('b',item.fragrance_b||{},item.id);
+    const loadedA=applyProfileToSlot('a',item.fragrance_a||{});
+    const loadedB=applyProfileToSlot('b',item.fragrance_b||{});
     closeCollectionPanels();
     const totalSelected=[...new Set([...getSelectedNotes('a'),...getSelectedNotes('b')])].length;
     adjustTheorySliderForSelectionChange(totalSelected);
@@ -8187,7 +8253,7 @@ input[type=text],input[type=email],input[type=password],input[type=search],texta
 :is(#libraryGrid,#combinationGrid) :is(.saved-fragrance-actions,.combination-actions) .secondary:not(:hover){background:transparent;color:var(--muted);}
 
 /* Scent icons share the leading note's colour while the drawing stays white. */
-button.scent-icon{
+.scent-icon,button.scent-icon{
   --tint:var(--note-1,var(--theme-primary));
   display:grid;place-items:center;position:relative;flex:none;width:60px;height:60px;
   padding:0;border-radius:50%;color:#fff;
@@ -8196,38 +8262,64 @@ button.scent-icon{
   box-shadow:0 3px 12px #0002,inset 0 1px 2px #ffffff18;
 }
 .scent-icon .scent-glyph{width:31px;height:31px;}
-.scent-icon .edit-mark{
-  position:absolute;bottom:-1px;right:-2px;box-sizing:border-box;width:20px;height:20px;
-  background:var(--card2);border:1px solid color-mix(in srgb,var(--muted) 33%,var(--card));
-  border-radius:50%;padding:3px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;
+button.scent-icon{
+  border-color:color-mix(in srgb,var(--tint) 55%,white);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 12%,transparent),
+    0 0 16px color-mix(in srgb,var(--tint) 14%,transparent),inset 0 1px 2px #ffffff18;
 }
-.scent-icon:is(:hover,:focus-visible){border-color:white;box-shadow:0 0 0 3px #ffffff15;}
+button.scent-icon:is(:hover,:focus-visible,:active){
+  border-color:white;
+  background:color-mix(in srgb,var(--tint) 25%,var(--card));
+  box-shadow:0 0 0 3px #ffffff26,0 0 20px color-mix(in srgb,var(--tint) 32%,transparent);
+}
 #iconPicker{
-  width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;
+  width:min(598px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:hidden;
   border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);
   padding:20px;box-shadow:0 20px 60px #0008;overscroll-behavior:contain;
 }
+#iconPicker[open]{display:flex;flex-direction:column;}
 #iconPicker::backdrop{background:#06090bc4;backdrop-filter:blur(5px);}
 #iconPicker .collection-close{top:0!important;right:0!important;}
 #iconPickerTitle{margin:0;font:500 24px Georgia,serif;}
-#iconPickerName{margin-top:5px;font-size:13px;overflow-wrap:anywhere;}
-.icon-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
+#iconPickerName{margin-top:5px;font-size:13px;overflow-wrap:anywhere;max-height:3em;overflow:auto;}
+.icon-options{
+  display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;padding:4px;margin:-4px;
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+}
 .icon-options button{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
-  background:var(--card2);color:white;box-shadow:none;border:1px solid transparent;padding:12px 0;
-  font-size:10px;font-weight:500;
+  position:relative;display:grid;place-items:center;min-width:0;padding:0;height:52px;
+  background:var(--card2);color:white;box-shadow:none;border:1px solid transparent;
 }
-.icon-options button span{color:var(--muted);}
-.icon-options button svg{width:27px;height:27px;}
-.icon-options button:is([aria-pressed=true],:hover,:focus-visible){
-  border-color:var(--theme-primary);background:color-mix(in srgb,var(--theme-primary) 19%,var(--card2));
+.icon-options button svg{width:26px;height:26px;pointer-events:none;}
+.icon-options button:is(:hover,:focus-visible){
+  border-color:var(--theme-primary);background:color-mix(in srgb,var(--theme-primary) 12%,var(--card2));
 }
-.icon-options button[aria-pressed=true] span{color:white;}
+.icon-options button[aria-pressed=true]{
+  border-color:var(--theme-primary);background:color-mix(in srgb,var(--theme-primary) 27%,var(--card2));
+  box-shadow:inset 0 0 0 1px var(--theme-primary);
+}
+.icon-options button[aria-pressed=true]::after{
+  content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:white;
+}
+#iconTip{
+  pointer-events:none;position:fixed;z-index:2;padding:6px 10px;border-radius:7px;
+  background:var(--ink);color:var(--bg);font-size:12px;line-height:1.25;font-weight:600;
+  box-shadow:0 3px 10px #0006;white-space:nowrap;
+}
 #iconFeedback:not(:empty){margin-top:12px;font-size:12px;}
-@media(max-width:490px){
+@media(max-width:540px){
   #iconPicker{padding:14px;}
-  .icon-options{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
-  .icon-options button{padding:9px 0;}
+  .icon-options{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
+  .icon-options button{height:46px;}
+  .icon-options button svg{width:24px;height:24px;}
+}
+@media(max-width:356px){
+  .icon-options{grid-template-columns:repeat(5,minmax(0,1fr));}
+}
+@media(max-height:380px){
+  #iconPicker{padding:12px;}
+  #iconPicker .collection-dialog-head{margin-bottom:8px;padding-bottom:8px;}
+  #iconPickerName{max-height:1.5em;}
 }
 
 /* Pairings keep the two profiles side by side at every width. */
@@ -8243,27 +8335,28 @@ button.scent-icon{
 .pair-card[data-tier="A"]{--tier-color:#c8dcee;}
 .pair-card[data-tier="B"]{--tier-color:#e3ab80;}
 .pair-card[data-tier="F"]{--tier-color:#e08b82;}
-.pair-rating{display:flex;align-items:baseline;gap:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
-.pair-rating strong{color:var(--ink);font-size:19px;line-height:1;}
-.pair-tier{
-  align-self:center;color:var(--tier-color);font-weight:700;margin-right:6px;
-  padding:4px 9px;border-radius:7px;border:1px solid color-mix(in srgb,var(--tier-color) 38%,transparent);
-  background:color-mix(in srgb,var(--tier-color) 9%,var(--card));
+.pair-rating{
+  display:flex;justify-content:center;align-items:center;gap:3px;padding:0 24px;
+  font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;
 }
-.pair-title{font:500 20px/1.18 Georgia,serif;letter-spacing:-.01em;overflow-wrap:anywhere;margin:12px 0 15px;}
+.pair-rating strong{color:var(--ink);font-size:22px;line-height:1;}
+.pair-rating>span:last-child{padding-top:7px;}
+.pair-tier{
+  color:var(--tier-color);font-size:18px;line-height:1.15;font-weight:750;margin-right:8px;
+  padding:5px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--tier-color) 40%,transparent);
+  background:color-mix(in srgb,var(--tier-color) 11%,var(--card));
+}
+.pair-title{
+  font:500 21px/1.18 Georgia,serif;letter-spacing:-.01em;overflow-wrap:anywhere;margin:13px 0 15px;
+  text-align:center;text-wrap:balance;
+}
 .pair-scents{
   display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:4px;padding:15px 0;
   border-top:1px solid #ffffff13;
 }
 .pair-scent{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;text-align:center;}
-.pair-symbol{position:relative;}
-.pair-symbol .scent-icon{width:54px;height:54px;}
-.pair-symbol .scent-glyph{width:28px;height:28px;}
-.pair-symbol .edit-mark{display:none;}
-.pair-slot{
-  position:absolute;bottom:-1px;right:-3px;width:19px;height:19px;line-height:17px;font-size:10px;
-  border-radius:50%;background:var(--card);border:1px solid #ffffff30;font-weight:700;pointer-events:none;
-}
+.pair-scent .scent-icon{width:54px;height:54px;}
+.pair-scent .scent-glyph{width:28px;height:28px;}
 .pair-plus{align-self:start;width:20px;height:20px;margin:17px auto 0;color:var(--muted);}
 .pair-name{font-size:12px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;max-width:100%;}
 .pair-swatches{display:flex;gap:4px;justify-content:center;margin-top:auto;}

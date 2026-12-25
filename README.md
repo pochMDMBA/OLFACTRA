@@ -1,12 +1,12 @@
-# OLFACULATOR v26
+# OLFACULATOR v27
 
 ## Fragrance icons and slot controls
 
-- Select a white icon in My Collection or My Combinations to choose from 24 designs. New fragrances receive a random icon. Existing entries use their random record IDs for stable defaults until you choose another icon.
+- Select a highlighted icon in My Collection to choose from 72 white designs. Hover over a choice or focus it with the keyboard to see its name. New fragrances get a random icon. Existing defaults and saved selections stay the same.
 - The previous and next arrows follow the full collection order and wrap at either end. In an empty slot, next starts at the first fragrance and previous at the last.
 - The die loads a random fragrance, skipping both active scents when possible. Each control changes just its own slot and recalculates compatibility.
 - My Combinations shows both fragrance icons, names and note colours alongside the saved score and tier. Search by pair name, fragrance or note.
-- New pairs link to saved fragrances by ID. Older pairs use matching names. An icon change for a fragrance saved only in a pair applies to that side of the pair.
+- The icons in My Combinations are read-only. Changes made in My Collection appear in every linked pair. New pairs link by fragrance ID, and older pairs use matching names.
 - Open **Backups** beside Refresh in either collection to export, import or restore account data. Exports include the displayed icons.
 - Deploy the root files together. Icon choices use the existing profile JSON and require no database migration.
 
