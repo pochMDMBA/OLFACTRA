@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-title" content="OLFACULATOR">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <title>OLFACULATOR | Subjective Layering Assistant</title>
 <style>
@@ -3019,7 +3019,7 @@ button{-webkit-tap-highlight-color:transparent;}
 <header class="olfactra-header">
   <div class="brand-banner" aria-label="OLFACULATOR fragrance layering assistant">
     <div class="brand-identity">
-      <svg class="olfactra-logo" viewBox="0 0 72 72" role="img" aria-label="OLFACULATOR orbital-flower emblem">
+      <svg id="olfaculatorEmblem" class="olfactra-logo" viewBox="0 0 72 72" role="img" aria-label="OLFACULATOR orbital-flower emblem">
         <defs><linearGradient id="olfactraGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".48" stop-color="#c9a45f"/><stop offset="1" stop-color="#8b642c"/></linearGradient></defs>
         <circle cx="36" cy="36" r="31" fill="none" stroke="url(#olfactraGold)" stroke-width="1.6"/>
         <ellipse cx="36" cy="36" rx="12" ry="25" transform="rotate(45 36 36)" fill="none" stroke="url(#olfactraGold)" stroke-width="1.8"/>
@@ -3073,17 +3073,29 @@ button{-webkit-tap-highlight-color:transparent;}
   <section class="collection-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryDialogTitle">
     <div class="collection-dialog-head">
       <div>
-        <div class="eyebrow">YOUR COLLECTION</div>
-        <h2 id="libraryDialogTitle">My Collection</h2>
-        <p class="library-subtitle" id="libraryDialogSubtitle">Drag a fragrance onto Fragrance A or B, or use its load button.</p>
+        <div class="collection-title">
+          <h2 id="libraryDialogTitle">My Collection</h2>
+          <span id="libraryCount" role="status"></span>
+        </div>
+        <p class="library-subtitle" id="libraryDialogSubtitle"></p>
       </div>
       <button type="button" class="collection-close" aria-label="Close collection" title="Close" onclick="closeCollectionPanels()"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5L15 15M15 5L5 15"/></svg></button>
     </div>
     <div class="library-tools collection-tools">
-      <input id="librarySearch" type="search" placeholder="Search your fragrances…" aria-label="Search saved fragrances" oninput="renderFragranceLibrary()">
-      <button type="button" class="secondary" onclick="refreshFragranceLibrary()">Refresh</button>
+      <div class="collection-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg>
+        <input id="librarySearch" type="search" placeholder="Search name, note or trait" aria-label="Search by fragrance name, note or trait" oninput="renderFragranceLibrary(true)">
+      </div>
+      <button type="button" class="secondary collection-refresh" aria-label="Refresh collection" title="Refresh collection" onclick="refreshFragranceLibrary()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+        <span>Refresh</span>
+      </button>
+      <button type="button" class="secondary" aria-controls="libraryBackups" aria-expanded="false" onclick="toggleLibraryBackups(this)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg>
+        Backups
+      </button>
     </div>
-    <div class="account-backup-tools" aria-label="Account backup and recovery">
+    <div id="libraryBackups" class="account-backup-tools" role="group" aria-label="Account backup and recovery" hidden>
       <button type="button" class="secondary" onclick="exportAccountBackup()">Export backup</button>
       <button type="button" class="secondary" onclick="chooseBackupImport()">Import backup</button>
       <button type="button" class="secondary" onclick="restoreLocalAccountBackup()">Restore local backup</button>
@@ -3160,7 +3172,18 @@ button{-webkit-tap-highlight-color:transparent;}
   <div class="code-group"><label class="small">Load Saved Code</label><div class="code-row load-code-row"><div class="load-code-input-wrap"><input id="aLoadCode" type="text" placeholder="Profile code" autocomplete="off" spellcheck="false" onfocus="this.select()" onclick="this.select()" onmouseup="return false"><button type="button" class="clear-load-code" aria-label="Clear saved code" title="Clear code" onclick="clearLoadCode('aLoadCode')">×</button></div><button type="button" class="secondary" onclick="loadCode('a',document.getElementById('aLoadCode').value)">Load</button></div></div>
   <div class="code-group"><label class="small">Current Fragrance Code</label><div class="code-row"><input id="aCode" type="text" readonly><button type="button" class="secondary" onclick="copyCode('a')">Copy</button></div></div>
 </div>
-<label class="small" for="aName">Fragrance name</label><input class="fragrance-name" id="aName" type="text" autocomplete="off" placeholder="Enter fragrance name"><div class="profile-actions"><button type="button" class="save-fragrance-btn" onclick="saveCurrentFragrance('a')">Save to My Collection</button><div class="profile-action-pair"><button type="button" class="secondary load-library-btn" onclick="openLibraryPanel('a')">Load from My Collection</button><button type="button" class="secondary reset-profile-btn" onclick="resetFragrance('a')">Reset Fragrance A</button></div></div>
+<label class="small" for="aName">Fragrance name</label>
+<div class="fragrance-name-row">
+  <input class="fragrance-name" id="aName" type="text" autocomplete="off" placeholder="Enter fragrance name">
+  <button type="button" class="secondary dice-button" aria-label="Load a random fragrance into Fragrance A" title="Load a random fragrance from My Collection" onclick="rollFragrance('a')">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="8" cy="8" r="1.45"/><circle cx="16" cy="8" r="1.45"/><circle cx="12" cy="12" r="1.45"/>
+      <circle cx="8" cy="16" r="1.45"/><circle cx="16" cy="16" r="1.45"/>
+    </svg>
+  </button>
+</div>
+<div class="profile-actions"><button type="button" class="save-fragrance-btn" onclick="saveCurrentFragrance('a')">Save to My Collection</button><div class="profile-action-pair"><button type="button" class="secondary load-library-btn" onclick="openLibraryPanel('a')">Load from My Collection</button><button type="button" class="secondary reset-profile-btn" onclick="resetFragrance('a')">Reset Fragrance A</button></div></div>
 <div id="aChars"></div><div id="aNotes"></div>
 </section>
 
@@ -3170,7 +3193,18 @@ button{-webkit-tap-highlight-color:transparent;}
   <div class="code-group"><label class="small">Load Saved Code</label><div class="code-row load-code-row"><div class="load-code-input-wrap"><input id="bLoadCode" type="text" placeholder="Profile code" autocomplete="off" spellcheck="false" onfocus="this.select()" onclick="this.select()" onmouseup="return false"><button type="button" class="clear-load-code" aria-label="Clear saved code" title="Clear code" onclick="clearLoadCode('bLoadCode')">×</button></div><button type="button" class="secondary" onclick="loadCode('b',document.getElementById('bLoadCode').value)">Load</button></div></div>
   <div class="code-group"><label class="small">Current Fragrance Code</label><div class="code-row"><input id="bCode" type="text" readonly><button type="button" class="secondary" onclick="copyCode('b')">Copy</button></div></div>
 </div>
-<label class="small" for="bName">Fragrance name</label><input class="fragrance-name" id="bName" type="text" autocomplete="off" placeholder="Enter fragrance name"><div class="profile-actions"><button type="button" class="save-fragrance-btn" onclick="saveCurrentFragrance('b')">Save to My Collection</button><div class="profile-action-pair"><button type="button" class="secondary load-library-btn" onclick="openLibraryPanel('b')">Load from My Collection</button><button type="button" class="secondary reset-profile-btn" onclick="resetFragrance('b')">Reset Fragrance B</button></div></div>
+<label class="small" for="bName">Fragrance name</label>
+<div class="fragrance-name-row">
+  <input class="fragrance-name" id="bName" type="text" autocomplete="off" placeholder="Enter fragrance name">
+  <button type="button" class="secondary dice-button" aria-label="Load a random fragrance into Fragrance B" title="Load a random fragrance from My Collection" onclick="rollFragrance('b')">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="8" cy="8" r="1.45"/><circle cx="16" cy="8" r="1.45"/><circle cx="12" cy="12" r="1.45"/>
+      <circle cx="8" cy="16" r="1.45"/><circle cx="16" cy="16" r="1.45"/>
+    </svg>
+  </button>
+</div>
+<div class="profile-actions"><button type="button" class="save-fragrance-btn" onclick="saveCurrentFragrance('b')">Save to My Collection</button><div class="profile-action-pair"><button type="button" class="secondary load-library-btn" onclick="openLibraryPanel('b')">Load from My Collection</button><button type="button" class="secondary reset-profile-btn" onclick="resetFragrance('b')">Reset Fragrance B</button></div></div>
 <div id="bChars"></div><div id="bNotes"></div>
 </section>
 
@@ -4549,11 +4583,17 @@ function updateAccountControls(){
     if(el)el.setAttribute('aria-label',olfactraSession?el.textContent.trim():el.textContent.trim()+' (sign-in required)');
   });
 }
+function toggleLibraryBackups(button){
+  const panel=document.getElementById('libraryBackups');
+  panel.hidden=!panel.hidden;
+  button.setAttribute('aria-expanded',String(!panel.hidden));
+}
 function closeCollectionPanels(){
   const library=document.getElementById('libraryScreen');
   const combinations=document.getElementById('combinationsScreen');
   if(library)library.hidden=true;
   if(combinations)combinations.hidden=true;
+  library?.classList.remove('dragging-fragrance');
   olfactraLibraryLoadTarget=null;
 }
 function openLibraryPanel(target){
@@ -4561,7 +4601,9 @@ function openLibraryPanel(target){
   if(!requireAccount('Your personal collection is available after you sign in. Create a free account to save, search, and reuse named fragrances.',()=>openLibraryPanel(target),intent))return;
   olfactraLibraryLoadTarget=target==='a'||target==='b'?target:null;
   const subtitle=document.getElementById('libraryDialogSubtitle');
-  if(subtitle)subtitle.textContent=olfactraLibraryLoadTarget?`Choose a saved fragrance for Fragrance ${olfactraLibraryLoadTarget.toUpperCase()}, or drag its name onto the matching profile.`:'Drag a fragrance onto Fragrance A or B, or use its load button.';
+  if(subtitle)subtitle.textContent=olfactraLibraryLoadTarget
+    ? `Choose a fragrance to load into Fragrance ${olfactraLibraryLoadTarget.toUpperCase()}.`
+    : 'Load a fragrance into A or B, or drag it onto either slot.';
   const screen=document.getElementById('libraryScreen');
   const combinations=document.getElementById('combinationsScreen');
   if(combinations)combinations.hidden=true;
@@ -4663,6 +4705,7 @@ async function activateCloudSession(session){
   else if(intent==='open-library')openLibraryPanel();
   else if(intent==='open-library-a')openLibraryPanel('a');
   else if(intent==='open-library-b')openLibraryPanel('b');
+  else if(intent==='roll:a'||intent==='roll:b')await rollFragrance(intent.at(-1));
   else if(intent==='open-combinations')openCombinationsPanel();
 }
 async function refreshFragranceLibrary(){
@@ -4705,32 +4748,53 @@ async function saveCurrentFragrance(prefix){
   renderFragranceLibrary();
   showToast(existing?`Updated “${name}” in your collection.`:`Saved “${name}” to your collection.`,'good');
 }
-function renderFragranceLibrary(){
-  const host=document.getElementById('libraryGrid');if(!host)return;
+function renderFragranceLibrary(resetScroll=false){
+  const host=document.getElementById('libraryGrid');
+  const count=document.getElementById('libraryCount');
+  if(!host||!count)return;
+  if(resetScroll)host.scrollTop=0;
+  count.textContent='';
   if(!olfactraSession){host.innerHTML='<div class="library-gate">Your personal collection is private to your account. Sign in to save, search, rename, and reuse fragrances. You can still build profiles and calculate scores as a guest.<br><button type="button" onclick="showAuthScreen(\'Saving fragrances requires a free OLFACULATOR account. Sign in or create one to keep your collection.\')">Sign in to access your collection</button></div>';return;}
   const q=norm(document.getElementById('librarySearch')?.value||'');
   const items=olfactraLibrary.filter(item=>!q||norm(item.name+' '+(item.profile?.notes||[]).join(' ')+' '+Object.values(item.profile?.chars||{}).join(' ')).includes(q));
-  if(!items.length){host.innerHTML='<div class="library-empty">Your collection is empty. Build a profile below and choose <b>Save to My Collection</b>.</div>';return;}
+  const total=olfactraLibrary.length;
+  count.textContent=(q?items.length+' of ':'')+total+(total===1?' fragrance':' fragrances');
+  if(!items.length){
+    host.innerHTML=total
+      ? '<div class="library-empty">No matches. Try a different fragrance name, note or trait.</div>'
+      : '<div class="library-empty">Your collection is empty. Build a profile and choose <b>Save to My Collection</b>.</div>';
+    return;
+  }
+  const targets=olfactraLibraryLoadTarget?[olfactraLibraryLoadTarget]:['a','b'];
   host.innerHTML=items.map(item=>{
     const notes=Array.isArray(item.profile?.notes)?item.profile.notes:[];
     const chars=item.profile?.chars||{};
-    const noteText=notes.length?notes.join(' · '):'No notes selected';
     const tags=[chars.projection,chars.complexity].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('');
-    const savedColors=notes.slice(0,3).map(note=>{
+    const savedColors=notes.map(note=>{
       const candidate=item.profile?.colors?.[note];
       return /^#[0-9a-f]{6}$/i.test(String(candidate||''))?String(candidate):noteColorHex(note);
     });
-    const colorway=savedColors.length?`<div class="saved-fragrance-colorway" aria-label="Saved fragrance colour palette">${savedColors.map(color=>`<span style="background:${color}"></span>`).join('')}</div>`:'';
-    const loadButtons=olfactraLibraryLoadTarget
-      ? `<button type="button" onclick="loadLibraryIntoSlot('${olfactraLibraryLoadTarget}','${esc(item.id)}')">Load to ${olfactraLibraryLoadTarget.toUpperCase()}</button>`
-      : `<button type="button" onclick="loadLibraryIntoSlot('a','${esc(item.id)}')">Load A</button><button type="button" onclick="loadLibraryIntoSlot('b','${esc(item.id)}')">Load B</button>`;
-    return `<article class="saved-fragrance" draggable="true" data-fragrance-id="${esc(item.id)}" ondragstart="beginLibraryDrag(event,'${esc(item.id)}')" title="Drag this fragrance onto Fragrance A or B">
-      <button type="button" class="saved-card-delete" aria-label="Delete ${esc(item.name)}" title="Delete fragrance" onclick="deleteLibraryFragrance('${esc(item.id)}')"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5L15 15M15 5L5 15"/></svg></button>
-      <div class="saved-fragrance-title">${esc(item.name)}</div>
-      ${colorway}
-      <div class="saved-fragrance-meta">${esc(noteText)}</div>
-      <div class="saved-fragrance-tags">${tags||'<span>Custom profile</span>'}</div>
-      <div class="saved-fragrance-actions">${loadButtons}<button type="button" class="secondary" onclick="renameLibraryFragrance('${esc(item.id)}')">Rename</button></div>
+    const palette=savedColors.slice(0,3).map((color,i)=>`--note-${i+1}:${color}`).join(';');
+    const swatches=notes.map((note,i)=>`<span><i style="background:${savedColors[i]}"></i>${esc(note)}</span>`).join('');
+    const loadButtons=targets.map(target=>`
+      <button type="button" onclick="loadLibraryIntoSlot('${target}',this.closest('article').dataset.fragranceId)"
+        aria-label="Load ${esc(item.name)} into Fragrance ${target.toUpperCase()}">Load ${olfactraLibraryLoadTarget?'to ':''}${target.toUpperCase()}</button>`).join('');
+    return `<article class="saved-fragrance" style="${palette}" draggable="true" data-fragrance-id="${esc(item.id)}"
+      ondragstart="beginLibraryDrag(event,this.dataset.fragranceId)" ondragend="endLibraryDrag()" aria-label="${esc(item.name)}">
+      <button type="button" class="saved-card-delete" aria-label="Delete ${esc(item.name)}" title="Delete fragrance" onclick="deleteLibraryFragrance(this.closest('article').dataset.fragranceId)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>
+      </button>
+      <div class="saved-profile">
+        <div class="bottle" aria-hidden="true"><svg viewBox="0 0 72 72"><use href="#olfaculatorEmblem"/></svg></div>
+        <div class="saved-profile-copy">
+          <div class="saved-fragrance-title">${esc(item.name)}</div>
+          <div class="saved-fragrance-tags">${tags||'<span>Custom profile</span>'}</div>
+        </div>
+      </div>
+      <div class="saved-fragrance-meta">${swatches||'No notes selected'}</div>
+      <div class="saved-fragrance-actions">${loadButtons}
+        <button type="button" class="secondary" aria-label="Rename ${esc(item.name)}" onclick="renameLibraryFragrance(this.closest('article').dataset.fragranceId)">Rename</button>
+      </div>
     </article>`;
   }).join('');
 }
@@ -4876,7 +4940,16 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!document.getElementById('themeActionScreen')?.hidden){closeThemeActionDialog();return;}
   if(event.key==='Escape'&&!document.getElementById('saveCombinationScreen')?.hidden)closeSaveCombinationDialog();
 });
-function beginLibraryDrag(event,id){event.dataTransfer.effectAllowed='copy';event.dataTransfer.setData('text/plain',id);}
+function beginLibraryDrag(event,id){
+  event.dataTransfer.effectAllowed='copy';
+  event.dataTransfer.setData('text/plain',id);
+  // Leave the source mounted while the workspace receives drag events.
+  document.getElementById('libraryScreen').classList.add('dragging-fragrance');
+}
+function endLibraryDrag(){
+  document.getElementById('libraryScreen').classList.remove('dragging-fragrance');
+  document.querySelectorAll('.library-drop-target').forEach(panel=>panel.classList.remove('library-drop-target'));
+}
 function normalizeSavedFragrancePayload(raw){
   let item=raw;
   if(typeof item==='string'){try{item=JSON.parse(item);}catch(e){item={};}}
@@ -4931,6 +5004,34 @@ function applyProfileToSlot(prefix,rawItem){
   });
   renderRankedNotes(prefix);updateNoteReminder(prefix);
   return item;
+}
+async function rollFragrance(prefix){
+  if(!requireAccount('Sign in to load a random fragrance from My Collection.',()=>rollFragrance(prefix),'roll:'+prefix))return;
+  // A session can be active before the initial collection sync finishes.
+  if(!olfactraLibrary.length){
+    const epoch=olfactraAccountEpoch;
+    const button=document.querySelector('#fragrance'+prefix.toUpperCase()+' .dice-button');
+    button.disabled=true;
+    try{
+      const refreshed=await refreshFragranceLibrary();
+      if(epoch!==olfactraAccountEpoch)return;
+      if(!olfactraLibrary.length){
+        if(refreshed)showToast('Save a fragrance to My Collection before rolling the dice.','bad');
+        return;
+      }
+    }finally{
+      button.disabled=false;
+    }
+  }
+
+  // Avoid both loaded scents if possible. With two saved scents, still let this slot change.
+  const current=norm(document.getElementById(prefix+'Name').value);
+  const other=norm(document.getElementById(prefix==='a'?'bName':'aName').value);
+  const alternatives=olfactraLibrary.filter(item=>norm(item.name)!==current);
+  const unused=alternatives.filter(item=>norm(item.name)!==other);
+  const pool=unused.length?unused:alternatives.length?alternatives:olfactraLibrary;
+  const item=pool[Math.floor(Math.random()*pool.length)];
+  loadLibraryIntoSlot(prefix,item.id);
 }
 function loadLibraryIntoSlot(prefix,id){
   if(!olfactraSession){showAuthScreen('Sign in is required to access saved fragrances. You can still create and mix profiles manually without an account.');return;}
@@ -5397,6 +5498,7 @@ async function activateCloudSessionWithRecovery(session){
     else if(intent==="open-library")openLibraryPanel();
     else if(intent==="open-library-a")openLibraryPanel("a");
     else if(intent==="open-library-b")openLibraryPanel("b");
+    else if(intent==="roll:a"||intent==="roll:b")await rollFragrance(intent.at(-1));
     else if(intent==="open-combinations")openCombinationsPanel();
   };
   finishAfterRefresh().catch(error=>{
@@ -6546,7 +6648,7 @@ body[data-theme="original"]{
   }
   .olfactra-header .brand-identity .brand-name{
     display:block!important;max-width:100%!important;margin:0!important;padding:0!important;
-    font-size:clamp(19px,6.15vw,25px)!important;line-height:1!important;
+    font-size:clamp(19px,5.6vw,25px)!important;line-height:1!important;
     letter-spacing:.105em!important;white-space:nowrap!important;text-align:center!important;
   }
   .olfactra-header .brand-identity .brand-tagline{
@@ -6569,7 +6671,7 @@ body[data-theme="original"]{
   .olfactra-header{height:106px!important;min-height:106px!important;max-height:106px!important;}
   .olfactra-header .brand-identity{max-width:calc(100% - 58px)!important;gap:8px!important;}
   .olfactra-header .brand-identity .olfactra-logo{width:40px!important;height:40px!important;min-width:40px!important;flex-basis:40px!important;}
-  .olfactra-header .brand-identity .brand-name{font-size:clamp(17px,5.8vw,22px)!important;letter-spacing:.09em!important;}
+  .olfactra-header .brand-identity .brand-name{font-size:clamp(16px,5.3vw,21px)!important;letter-spacing:.09em!important;}
   .mobile-menu-toggle{right:7px!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;}
 }
 
@@ -7694,6 +7796,167 @@ input[type=text],input[type=email],input[type=password],input[type=search],texta
   .account-backup-tools{gap:6px;}
   .account-backup-tools button{flex:1 1 calc(50% - 6px);font-size:8px;padding:7px 8px;}
   .account-backup-note{flex-basis:100%;padding-top:2px;}
+}
+</style>
+
+<style id="olfaculator-collection">
+.fragrance-name-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;}
+.fragrance-name-row input{min-width:0;}
+.fragrance-name-row .dice-button{
+  display:grid;place-items:center;padding:0;min-height:48px;touch-action:manipulation;
+  color:var(--theme-primary);background:color-mix(in srgb,var(--theme-primary) 10%,var(--card));
+  border:1px solid color-mix(in srgb,var(--theme-primary) 46%,var(--line));
+}
+.dice-button svg{width:25px;height:25px;transform:rotate(12deg);}
+.fragrance-name-row .dice-button:hover{color:var(--ink);border-color:var(--theme-primary);}
+.dice-button:disabled{opacity:.55;cursor:progress;}
+@media(prefers-reduced-motion:no-preference){
+  .dice-button svg{transition:transform .24s ease;}
+  .dice-button:hover svg{transform:rotate(-12deg);}
+  .dice-button:active svg{transform:rotate(78deg) scale(.88);transition-duration:.09s;}
+}
+
+/* My Collection shares the workspace palette. Keep the combination dialog independent. */
+#libraryScreen.dragging-fragrance{opacity:0;pointer-events:none;}
+#libraryScreen .collection-dialog{
+  width:min(1020px,100%);max-width:100%!important;max-height:min(88dvh,940px);
+  background:linear-gradient(155deg,color-mix(in srgb,var(--theme-primary) 6%,var(--card)),var(--bg2) 45%)!important;
+  box-shadow:0 22px 80px #0008,inset 0 1px 0 #ffffff0a!important;
+  overscroll-behavior:contain;
+}
+#libraryScreen .collection-dialog-head{border:0;padding-bottom:0;margin-bottom:18px;}
+#libraryScreen .collection-close{top:0!important;right:0!important;}
+.collection-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 13px;margin-bottom:5px;}
+#libraryDialogTitle{margin:0;font-size:28px;font-weight:500!important;letter-spacing:-.02em!important;}
+#libraryCount{
+  font-size:11px;font-weight:600;line-height:1.3;color:var(--theme-primary);
+  border-radius:20px;padding:5px 10px;background:color-mix(in srgb,var(--theme-primary) 10%,transparent);
+}
+#libraryDialogSubtitle{font-size:12px;}
+#libraryScreen .collection-tools{width:100%;gap:9px;margin:0 0 18px;}
+#libraryScreen .collection-tools button,.collection-search{
+  display:flex;align-items:center;gap:8px;min-height:42px;color:var(--ink);font-size:12px;font-weight:600;
+}
+#libraryScreen .collection-tools button{padding:8px 15px;}
+#libraryScreen .collection-tools svg{
+  flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+.collection-search{position:relative;flex:1;min-width:0;}
+.collection-search svg{position:absolute;left:14px;color:var(--muted);pointer-events:none;}
+#librarySearch{
+  width:100%;height:100%;padding:10px 12px 10px 41px;appearance:none;color-scheme:dark;
+  font:inherit;font-weight:400;font-size:13px;color:var(--ink);border:1px solid var(--line);background:var(--bg);
+}
+#librarySearch::placeholder{color:var(--muted);opacity:1;}
+#librarySearch:focus{outline:0;border-color:var(--theme-primary);box-shadow:0 0 0 3px var(--glow);}
+#libraryScreen .secondary:is(:hover,[aria-expanded=true]){
+  border-color:var(--theme-primary);color:var(--theme-primary);background:var(--card2);
+}
+#libraryBackups[hidden]{display:none;}
+#libraryBackups{margin:-4px 0 16px;}
+#libraryBackups button,#libraryBackups .account-backup-note{font-size:11px;color:var(--muted);}
+#libraryGrid{
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,288px),1fr))!important;
+  grid-auto-rows:max-content;align-content:start;gap:14px;margin:0;
+}
+#libraryGrid .library-empty{font-size:13px;padding:36px 18px;}
+#libraryGrid .saved-fragrance{
+  --note-1:var(--theme-primary);
+  --note-2:var(--note-1);
+  --note-3:var(--note-2);
+  padding:16px!important;min-height:0;border-radius:15px!important;
+  background:radial-gradient(ellipse 138px 122px at 38px 45px,color-mix(in srgb,var(--note-1) 13%,transparent),transparent),
+    linear-gradient(120deg,var(--card2),color-mix(in srgb,var(--card) 90%,var(--card2)))!important;
+  box-shadow:0 4px 12px #0002,inset 0 1px 0 #ffffff06!important;
+}
+#libraryGrid .saved-fragrance:hover{border-color:color-mix(in srgb,var(--theme-primary) 65%,var(--line))!important;}
+#libraryGrid .saved-card-delete{
+  top:7px!important;right:7px!important;width:34px!important;height:34px!important;border:0!important;
+  background:none!important;box-shadow:none!important;color:var(--muted)!important;
+}
+#libraryGrid .saved-card-delete svg{width:16px!important;height:16px!important;stroke-width:1.65!important;stroke-linejoin:round;}
+#libraryGrid .saved-card-delete:hover{background:color-mix(in srgb,var(--bad) 12%,transparent)!important;color:var(--bad)!important;}
+.saved-profile{display:flex;align-items:center;gap:16px;min-height:79px;}
+.saved-profile-copy{min-width:0;flex:1;}
+#libraryGrid .saved-fragrance-title{
+  margin:0;min-height:0;padding-right:23px!important;
+  font:500 19px/1.18 Georgia,'Times New Roman',serif;letter-spacing:-.01em;
+}
+#libraryGrid .saved-fragrance-tags{gap:5px;margin:8px 0 0;}
+#libraryGrid .saved-fragrance-tags span{
+  text-transform:capitalize;font-size:10px;line-height:1.3;letter-spacing:.02em;
+  padding:3px 8px;color:var(--muted);border-color:color-mix(in srgb,var(--muted) 17%,transparent);
+}
+#libraryGrid .saved-fragrance-meta{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:14px 0 15px;min-height:0;
+  font-size:11px;color:color-mix(in srgb,var(--ink) 75%,var(--muted));
+}
+.saved-fragrance-meta span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere;}
+.saved-fragrance-meta i{flex:none;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px #ffffff35;}
+#libraryGrid .saved-fragrance-actions{margin-top:auto!important;gap:8px!important;}
+#libraryGrid .saved-fragrance-actions button{
+  min-height:36px!important;font-size:11px!important;font-weight:650!important;
+  -webkit-text-stroke:0!important;text-shadow:none!important;border-radius:9px;box-shadow:none;
+}
+#libraryGrid .saved-fragrance-actions button:not(.secondary){
+  background:color-mix(in srgb,var(--theme-primary) 14%,var(--card))!important;
+  color:color-mix(in srgb,var(--theme-primary) 85%,white)!important;
+  border:1px solid color-mix(in srgb,var(--theme-primary) 37%,var(--line));
+}
+#libraryGrid .saved-fragrance-actions button:not(.secondary):is(:hover,:focus-visible){
+  color:var(--bg)!important;background:var(--theme-primary)!important;
+}
+#libraryGrid .saved-fragrance-actions .secondary:not(:hover){background:transparent;color:var(--muted);}
+
+/* Each bottle uses the saved notes in rank order, with the app emblem on its label. */
+.bottle{
+  position:relative;flex:none;display:grid;place-items:center;
+  width:46px;height:56px;margin:20px 0 0 3px;border:1px solid #ffffff75;border-radius:9px 9px 6px 6px;
+  background:linear-gradient(90deg,#0003,#fff5 6%,transparent 14%,#ffffff25 25%,transparent 44%,#0003 86%,#fff5 94%,#0003),
+    linear-gradient(155deg,var(--note-1) 8%,var(--note-2) 57%,var(--note-3));
+  box-shadow:inset 0 2px 1px #ffffff70,inset 0 -4px 1px #ffffff45,inset 0 0 0 4px #21202030,0 6px 7px #0005;
+}
+.bottle::before,.bottle::after{content:"";position:absolute;left:50%;transform:translateX(-50%);}
+.bottle::before{
+  width:18px;height:7px;top:-8px;
+  background:linear-gradient(90deg,#937242,#faeab4 25%,#ae8952 68%,#edd096 90%,#8d642e);
+}
+.bottle::after{
+  top:-21px;width:26px;height:13px;border:1px solid #ffffff45;border-radius:3px;
+  background:linear-gradient(90deg,#1f2020,#55575a 15%,#292a2b 34%,#121315 80%,#414447);
+}
+.bottle svg{
+  width:28px;height:30px;padding:3px;background:#171714eb;border:1px solid #dbc797b3;border-radius:2px;
+}
+/* Keep search and close within reach in long collections. On short screens the whole dialog scrolls. */
+@media(min-height:600px){
+  #libraryScreen .collection-dialog{display:flex;flex-direction:column;}
+  #libraryScreen .collection-dialog > :not(#libraryGrid){flex-shrink:0;}
+  #libraryGrid{
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;padding:4px 8px 6px 4px;margin:-4px -8px -6px -4px;
+    width:auto!important;
+  }
+}
+@media(max-width:700px){
+  #libraryScreen .collection-dialog-head{margin-bottom:13px;}
+  #libraryDialogTitle{font-size:23px;}
+  #libraryDialogSubtitle{font-size:11px;}
+  #libraryScreen .collection-tools{gap:7px;margin-bottom:13px;}
+  #libraryScreen .collection-tools button{padding:8px 10px;gap:6px;}
+  .collection-refresh span{display:none;}
+  #libraryScreen .collection-refresh{justify-content:center;min-width:42px;}
+  #libraryGrid{gap:11px;}
+  #libraryGrid .saved-fragrance-actions button{min-height:41px!important;font-size:12px!important;}
+}
+@media(max-width:520px){
+  #libraryScreen .collection-tools{display:grid;grid-template-columns:1fr 1fr;}
+  .collection-search{grid-column:1/-1;}
+  #librarySearch::placeholder{font-size:14px;}
+  #libraryScreen .collection-tools button{justify-content:center;min-height:37px;}
+  .collection-refresh span{display:inline;}
+  #libraryGrid .saved-fragrance{padding:14px!important;}
+  #libraryGrid .saved-fragrance-meta{font-size:12px;}
 }
 </style>
 

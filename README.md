@@ -1,19 +1,19 @@
-# OLFACULATOR v24r3 · Authentication reliability repair
+# OLFACULATOR v25
 
-## Changes in this repair
+## Random fragrances and My Collection
+- Use the die beside either fragrance name to load a saved fragrance and recalculate compatibility. The other slot stays unchanged. When possible, the roll skips fragrances already in either slot.
+- Search by fragrance name, note or trait. Each bottle uses the saved note colours in rank order. Load, drag, rename and delete controls are on each card.
+- Open **Backups** next to Refresh to export, import or restore the account's collection.
+- The page, manifest and service worker use the icon files in the repository root. Deploy them together. No database migration is needed.
+
+## Previous layout updates
 - Rebuilt directly from the original v23 project files.
 - Placed the desktop Note Relationships window 16px below the 132px masthead.
 - Restored vertical scrolling on the Note Relationships window itself so its individual note relationship entries can be navigated.
 - Preserved natural document scrolling for tablet and mobile layouts.
 - In My Combinations only, restored Fragrance A and Fragrance B as equal side-by-side left/right columns.
 - Removed the individual themed borders and backgrounds around fragrance entries while retaining each fragrance's note-colour swatches and the single centre divider.
-- Made no changes to My Collection styling or behaviour.
 - Preserved the existing application logic, Supabase configuration, theme system, PWA assets, and database files.
-- Advanced the service-worker cache to `olfaculator-shell-v24r3`.
-
-## Deployment
-Replace the repository root `index.html` and `service-worker.js` with the files in this project. Keep the `icons` folder, `manifest.webmanifest`, and Supabase SQL files. No database migration is required.
-
 
 ## Account recovery and data safety (v24r2)
 - Keep a per-account recovery copy of saved fragrances and combinations in this browser after successful cloud loads and successful changes.
