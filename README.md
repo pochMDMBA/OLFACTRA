@@ -1,10 +1,14 @@
-# OLFACULATOR v25
+# OLFACULATOR v26
 
-## Random fragrances and My Collection
-- Use the die beside either fragrance name to load a saved fragrance and recalculate compatibility. The other slot stays unchanged. When possible, the roll skips fragrances already in either slot.
-- Search by fragrance name, note or trait. Each bottle uses the saved note colours in rank order. Load, drag, rename and delete controls are on each card.
-- Open **Backups** next to Refresh to export, import or restore the account's collection.
-- The page, manifest and service worker use the icon files in the repository root. Deploy them together. No database migration is needed.
+## Fragrance icons and slot controls
+
+- Select a white icon in My Collection or My Combinations to choose from 24 designs. New fragrances receive a random icon. Existing entries use their random record IDs for stable defaults until you choose another icon.
+- The previous and next arrows follow the full collection order and wrap at either end. In an empty slot, next starts at the first fragrance and previous at the last.
+- The die loads a random fragrance, skipping both active scents when possible. Each control changes just its own slot and recalculates compatibility.
+- My Combinations shows both fragrance icons, names and note colours alongside the saved score and tier. Search by pair name, fragrance or note.
+- New pairs link to saved fragrances by ID. Older pairs use matching names. An icon change for a fragrance saved only in a pair applies to that side of the pair.
+- Open **Backups** beside Refresh in either collection to export, import or restore account data. Exports include the displayed icons.
+- Deploy the root files together. Icon choices use the existing profile JSON and require no database migration.
 
 ## Previous layout updates
 - Rebuilt directly from the original v23 project files.
